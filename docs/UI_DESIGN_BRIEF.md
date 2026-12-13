@@ -147,11 +147,11 @@ Three modes:
 A multi-step mini flow:
 
 1. **Start:** button "📷 Scan a bill photo" with a tip: "For best results, lay the bill flat in
-   good light… The cropped photo is sent to Google Gemini…"
-2. **Frame the bill:** crop the photo to the bill area (confirm or cancel).
-3. **Reading:** "Reading the bill…" (AI, no percentage). If the AI is busy, the app falls back to
+   good light… The photo is sent to Google Gemini…"
+2. **Reading:** starts as soon as a photo is picked (no crop step). "Reading the bill…" (AI, no
+   percentage). If the AI is busy, the app falls back to
    the offline reader: "AI reader unavailable, reading offline… 42%". Cancel is available.
-4. **Review lines:**
+3. **Review lines:**
    - **Each line has:** an include tick, name, type (Item, Tax, Service charge, Tip, Fee, Discount)
      and price.
    - **Total check:**
@@ -161,7 +161,7 @@ A multi-step mini flow:
    - **Offline warning:** "The AI reader was busy, so this was read offline and probably has
      mistakes…"
    - **Other parts:** "+ Add a missed line", "Show the photo", "Add 6 lines to the bill", Cancel.
-5. **Done:** "Added 4 items from the bill. Now tick who had each one."
+4. **Done:** "Added 4 items from the bill. Now tick who had each one."
 
 - **Errors:**
   - Not an image: "Choose a photo of the bill (JPG or PNG)."

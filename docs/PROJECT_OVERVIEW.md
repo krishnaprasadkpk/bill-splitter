@@ -229,10 +229,11 @@ OCR reads text; a separate parsing step interprets item rows, amounts, and charg
 - Show extraction progress, retry, cancel, and manual-entry controls. Ignore stale extraction results after cancellation or image replacement.
 - Highlight low-confidence fields when confidence information is available, but require review even for high-confidence output.
 - Handle rotated/blurry images, duplicate tax labels, multiline item names, and confusing unit-price versus line-total columns as known risks.
-- The user crops the photo to the bill first; background texture otherwise gets read as text.
-- **Primary reader:** the cropped photo goes to the FastAPI backend (`POST /api/receipts/scan`), which asks Google Gemini for structured JSON (kind, label, amount) and returns amounts in paise. The API key stays on the server. The scanner tells users before upload that the photo is sent to Google.
-- **Fallback:** if the API is unreachable or fails, Tesseract.js reads the contrast-enhanced crop in the browser and a rule-based parser extracts lines. A "not a bill" answer from the AI is shown to the user instead of falling back.
+- There is no crop step: the whole photo is resized to about 1600 px wide and read as is. Gemini ignores the table and background around the bill, and skipping the crop makes scanning one tap.
+- **Primary reader:** the photo goes to the FastAPI backend (`POST /api/receipts/scan`), which asks Google Gemini for structured JSON (kind, label, amount) and returns amounts in paise. The API key stays on the server. The scanner tells users before upload that the photo is sent to Google. The prompt covers any Indian bill (restaurant, grocery, movie tickets, shops).
+- **Fallback:** if the API is unreachable or fails, Tesseract.js reads the contrast-enhanced photo in the browser and a rule-based parser extracts lines. Without a crop it may pick up background text, so the review step matters more here. A "not a bill" answer from the AI is shown to the user instead of falling back.
 - **Round-off direction:** bills often print the round-off without a sign. When the total is readable, the backend makes a single round-off line a fee or a discount, whichever makes the lines add up to the total.
+- **Missing round-off:** if the model skips the round-off line, the total is a whole rupee and the lines are off by less than ₹1, the backend adds a "Round off" line for the difference.
 
 ## 9. Screens and Navigation
 
