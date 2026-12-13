@@ -1,14 +1,18 @@
+import type { InputHTMLAttributes } from 'react'
 import { Field } from './Field'
 import styles from './MoneyInput.module.css'
 
-interface MoneyInputProps {
+interface MoneyInputProps extends Omit<
+  InputHTMLAttributes<HTMLInputElement>,
+  'id' | 'value' | 'onChange'
+> {
   id: string
   label: string
   value: string
   onChange: (value: string) => void
 }
 
-export function MoneyInput({ id, label, value, onChange }: MoneyInputProps) {
+export function MoneyInput({ id, label, value, onChange, ...inputProps }: MoneyInputProps) {
   return (
     <Field label={label} htmlFor={id}>
       <div className={styles.control}>
@@ -24,6 +28,7 @@ export function MoneyInput({ id, label, value, onChange }: MoneyInputProps) {
           onChange={(event) => {
             onChange(event.target.value)
           }}
+          {...inputProps}
         />
       </div>
     </Field>

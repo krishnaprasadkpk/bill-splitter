@@ -1,9 +1,9 @@
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { App } from '@/app/App'
 import { toPaise } from '@/domain/money'
-import { cropPhoto } from './prepareImage'
+import { renderApp } from '@/test/renderApp'
+import { preparePhoto } from './prepareImage'
 import { recognizeText } from './recognizeText'
 import { NotABillError, scanWithAi } from './scanWithAi'
 
@@ -11,7 +11,7 @@ import { NotABillError, scanWithAi } from './scanWithAi'
 vi.mock('./recognizeText', () => ({ recognizeText: vi.fn() }))
 // Canvas image processing is not available in jsdom.
 vi.mock('./prepareImage', () => ({
-  cropPhoto: vi.fn(),
+  preparePhoto: vi.fn(),
   canvasToJpeg: vi.fn(() => Promise.resolve(new Blob(['jpeg']))),
   enhanceCanvasForOcr: vi.fn((canvas: HTMLCanvasElement) => canvas),
 }))
@@ -28,43 +28,34 @@ Grand Total 676.50`
 
 const photo = new File(['fake image'], 'bill.jpg', { type: 'image/jpeg' })
 
-async function openScanner() {
+/** Picks a photo on Home, which opens the bill step and starts reading it straight away. */
+async function scanFromHome() {
   const user = userEvent.setup()
-  render(<App />)
-  for (const name of ['Alice', 'Bob']) {
-    await user.type(screen.getByLabelText("Friend's name"), `${name}{Enter}`)
-  }
-  await user.click(screen.getByLabelText(/By items/))
-  return user
-}
-
-async function scanPhoto(user: ReturnType<typeof userEvent.setup>) {
+  renderApp()
   await user.upload(screen.getByLabelText('Bill photo'), photo)
-  await user.click(screen.getByRole('button', { name: 'Read this area' }))
+  return user
 }
 
 describe('ReceiptScanner', () => {
   beforeEach(() => {
     URL.createObjectURL = vi.fn(() => 'blob:bill')
     URL.revokeObjectURL = vi.fn()
-    vi.mocked(cropPhoto).mockResolvedValue(document.createElement('canvas'))
+    vi.mocked(preparePhoto).mockResolvedValue(document.createElement('canvas'))
     // By default the API is unreachable, so scans fall back to the offline reader.
     vi.mocked(scanWithAi).mockRejectedValue(new TypeError('Failed to fetch'))
   })
 
   it('reads the bill offline when the AI reader is unavailable, then adds the reviewed lines', async () => {
     vi.mocked(recognizeText).mockResolvedValue(RECEIPT_TEXT)
-    const user = await openScanner()
+    const user = await scanFromHome()
 
-    await scanPhoto(user)
-
-    expect(cropPhoto).toHaveBeenCalledWith(photo, { x: 0.1, y: 0.1, width: 0.8, height: 0.8 })
-    const review = within(await screen.findByRole('region', { name: 'Check the scanned bill' }))
+    expect(preparePhoto).toHaveBeenCalledWith(photo)
+    const review = within(await screen.findByRole('region', { name: 'Check the lines' }))
     expect(review.getByRole('alert')).toHaveTextContent(/read offline and probably has mistakes/)
     expect(review.getByLabelText('Name of line 1')).toHaveValue('Paneer Tikka')
     expect(review.getByLabelText('Price of line 2')).toHaveValue('160.00')
     expect(review.getByLabelText('Type of line 3')).toHaveValue('tax')
-    expect(review.getByText('✓ Matches the bill total of ₹676.50.')).toBeInTheDocument()
+    expect(review.getByText('✓ Matches the bill total of ₹676.50')).toBeInTheDocument()
 
     // Fixing a misread price is reflected in the total check straight away.
     await user.clear(review.getByLabelText('Price of line 2'))
@@ -73,23 +64,27 @@ describe('ReceiptScanner', () => {
 
     await user.click(review.getByRole('button', { name: 'Add 3 lines to the bill' }))
 
-    expect(
-      screen.getByText('Added 2 items from the bill. Now tick who had each one.'),
-    ).toBeInTheDocument()
-    const itemNames = screen.getAllByLabelText('Item name')
-    expect(itemNames).toHaveLength(2)
-    expect(itemNames[0]).toHaveValue('Paneer Tikka')
-    expect(itemNames[1]).toHaveValue('Butter Naan')
+    expect(screen.getByRole('heading', { name: "Who's splitting?" })).toBeInTheDocument()
+    for (const name of ['Alice', 'Bob']) {
+      await user.type(screen.getByLabelText('Add a person'), `${name}{Enter}`)
+    }
+    await user.click(screen.getByRole('button', { name: 'Continue with 2 people' }))
+
+    const items = within(screen.getByRole('list', { name: 'Items' }))
+    expect(items.getByRole('listitem', { name: 'Paneer Tikka' })).toHaveTextContent('₹500.00')
+    expect(items.getByRole('listitem', { name: 'Butter Naan' })).toHaveTextContent('₹150.00')
     expect(screen.getByLabelText('CGST @2.5%')).toHaveValue('16.50')
   })
 
   it('leaves out lines the user unticks', async () => {
     vi.mocked(recognizeText).mockResolvedValue(RECEIPT_TEXT)
-    const user = await openScanner()
+    const user = await scanFromHome()
 
-    await scanPhoto(user)
     await user.click(await screen.findByLabelText('Include line 3'))
     await user.click(screen.getByRole('button', { name: 'Add 2 lines to the bill' }))
+    await user.type(screen.getByLabelText('Add a person'), 'Alice{Enter}')
+    await user.type(screen.getByLabelText('Add a person'), 'Bob{Enter}')
+    await user.click(screen.getByRole('button', { name: 'Continue with 2 people' }))
 
     expect(screen.queryByLabelText('CGST @2.5%')).not.toBeInTheDocument()
   })
@@ -99,11 +94,9 @@ describe('ReceiptScanner', () => {
       lines: [{ kind: 'item', label: 'Appam + Egg', amount: toPaise(18000) }],
       total: toPaise(18000),
     })
-    const user = await openScanner()
+    await scanFromHome()
 
-    await scanPhoto(user)
-
-    const review = within(await screen.findByRole('region', { name: 'Check the scanned bill' }))
+    const review = within(await screen.findByRole('region', { name: 'Check the lines' }))
     expect(review.getByLabelText('Name of line 1')).toHaveValue('Appam + Egg')
     expect(review.getByLabelText('Price of line 1')).toHaveValue('180.00')
     expect(review.queryByRole('alert')).not.toBeInTheDocument()
@@ -112,9 +105,7 @@ describe('ReceiptScanner', () => {
 
   it('does not retry offline when the AI says the photo is not a bill', async () => {
     vi.mocked(scanWithAi).mockRejectedValue(new NotABillError())
-    const user = await openScanner()
-
-    await scanPhoto(user)
+    await scanFromHome()
 
     expect(await screen.findByRole('alert')).toHaveTextContent('does not look like a bill')
     expect(recognizeText).not.toHaveBeenCalled()
@@ -122,9 +113,7 @@ describe('ReceiptScanner', () => {
 
   it('explains what to do when the photo cannot be read', async () => {
     vi.mocked(recognizeText).mockRejectedValue(new Error('network'))
-    const user = await openScanner()
-
-    await scanPhoto(user)
+    await scanFromHome()
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/check your internet connection/i)
     expect(screen.getByRole('button', { name: /Scan a bill photo/ })).toBeInTheDocument()

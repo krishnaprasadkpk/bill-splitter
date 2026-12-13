@@ -1,46 +1,22 @@
-/** Part of an image to read, as fractions (0–1) of its width and height. */
-export interface CropArea {
-  x: number
-  y: number
-  width: number
-  height: number
-}
-
 // Tesseract reads best when text is roughly 20–40px tall; a receipt ~1600px wide gets there.
+// It also keeps uploads to the AI reader small without losing detail.
 const TARGET_WIDTH = 1600
 const MAX_UPSCALE = 3
 
-/**
- * Crops the photo to the receipt and resizes it so the table, hand, or shadows around it are
- * not read as text.
- */
-export async function cropPhoto(photo: Blob, crop: CropArea): Promise<HTMLCanvasElement> {
+/** Draws the whole photo onto a canvas, upright and resized to a width that reads well. */
+export async function preparePhoto(photo: Blob): Promise<HTMLCanvasElement> {
   // createImageBitmap applies the photo's EXIF rotation, so phone photos are upright.
   const bitmap = await createImageBitmap(photo)
-  const sourceX = Math.round(crop.x * bitmap.width)
-  const sourceY = Math.round(crop.y * bitmap.height)
-  const sourceWidth = Math.max(1, Math.round(crop.width * bitmap.width))
-  const sourceHeight = Math.max(1, Math.round(crop.height * bitmap.height))
-  const scale = Math.min(MAX_UPSCALE, TARGET_WIDTH / sourceWidth)
+  const scale = Math.min(MAX_UPSCALE, TARGET_WIDTH / bitmap.width)
 
   const canvas = document.createElement('canvas')
-  canvas.width = Math.round(sourceWidth * scale)
-  canvas.height = Math.round(sourceHeight * scale)
+  canvas.width = Math.round(bitmap.width * scale)
+  canvas.height = Math.round(bitmap.height * scale)
   const context = canvas.getContext('2d', { willReadFrequently: true })
   if (!context) throw new Error('Canvas is not supported in this browser')
 
   context.imageSmoothingQuality = 'high'
-  context.drawImage(
-    bitmap,
-    sourceX,
-    sourceY,
-    sourceWidth,
-    sourceHeight,
-    0,
-    0,
-    canvas.width,
-    canvas.height,
-  )
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
   bitmap.close()
   return canvas
 }

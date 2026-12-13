@@ -126,6 +126,11 @@ describe('billReducer', () => {
     expect(withoutPayer.receivedPayments).toEqual({})
   })
 
+  it('starts a fresh bill in the chosen split mode', () => {
+    const state = billReducer(withFriends('Alice'), { type: 'billReset', mode: 'itemized' })
+    expect(state).toEqual({ ...initialBillState, mode: 'itemized' })
+  })
+
   it('never mutates the previous state', () => {
     const before = withFriends('Alice')
     const snapshot = structuredClone(before)

@@ -1,8 +1,0 @@
-.row {
-  display: flex;
-  gap: 0.5rem;
-}
-
-.row button {
-  flex-shrink: 0;
-}

@@ -1,24 +1,36 @@
-import { FriendsSection } from '@/features/friends/FriendsSection'
+import { Navigate, Route, Routes } from 'react-router'
 import { BillProvider } from '@/features/bill/BillProvider'
-import { SettleUp } from '@/features/settle/SettleUp'
-import { SplitSection } from '@/features/split/SplitSection'
-import { SplitSummary } from '@/features/summary/SplitSummary'
-import { Hint } from '@/shared/ui/Hint'
-import styles from './App.module.css'
+import type { BillState } from '@/features/bill/billTypes'
+import { useBill } from '@/features/bill/useBill'
+import { AmountsStep } from '@/features/flow/AmountsStep'
+import { BillStep } from '@/features/flow/BillStep'
+import { ItemsStep } from '@/features/flow/ItemsStep'
+import { PeopleStep } from '@/features/flow/PeopleStep'
+import { SettleStep } from '@/features/flow/SettleStep'
+import { PATHS } from '@/features/flow/steps'
+import { SummaryStep } from '@/features/flow/SummaryStep'
+import { HomePage } from '@/features/home/HomePage'
 
-export function App() {
+export function App({ initialState }: { initialState?: BillState }) {
   return (
-    <BillProvider>
-      <main className={styles.app}>
-        <header>
-          <h1 className={styles.title}>Bill Splitter</h1>
-          <Hint>Split shared bills fairly and settle up with UPI.</Hint>
-        </header>
-        <FriendsSection />
-        <SplitSection />
-        <SplitSummary />
-        <SettleUp />
-      </main>
+    <BillProvider {...(initialState ? { initialState } : {})}>
+      <Routes>
+        <Route path={PATHS.home} element={<HomePage />} />
+        <Route path={PATHS.bill} element={<BillStep />} />
+        <Route path={PATHS.people} element={<PeopleStep />} />
+        <Route path={PATHS.items} element={<ItemsRoute />} />
+        <Route path={PATHS.summary} element={<SummaryStep />} />
+        <Route path={PATHS.settle} element={<SettleStep />} />
+        <Route path="*" element={<Navigate to={PATHS.home} replace />} />
+      </Routes>
     </BillProvider>
   )
+}
+
+/** Itemized bills assign items here, custom splits type amounts, equal splits skip it. */
+function ItemsRoute() {
+  const { state } = useBill()
+  if (state.mode === 'itemized') return <ItemsStep />
+  if (state.mode === 'custom') return <AmountsStep />
+  return <Navigate to={PATHS.summary} replace />
 }

@@ -1,0 +1,21 @@
+.bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: grid;
+  gap: var(--space-3);
+  margin: auto calc(-1 * var(--screen-pad)) 0;
+  padding: var(--space-3) var(--screen-pad) 28px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+
+@media (min-width: 900px) {
+  .bar {
+    position: static;
+    margin: var(--space-2) 0 0;
+    padding: 0;
+    border-top: 0;
+    background: none;
+  }
+}

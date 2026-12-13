@@ -1,5 +1,10 @@
 .field {
   display: grid;
-  gap: 0.25rem;
-  min-width: 0;
+  gap: 6px;
+}
+
+.field > label {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
 }

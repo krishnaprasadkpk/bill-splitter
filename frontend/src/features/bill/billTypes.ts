@@ -28,6 +28,8 @@ export interface AdjustmentDraft {
 }
 
 export interface BillState {
+  /** ISO date the split was started; shown in Recent splits. Missing on older saved drafts. */
+  createdAt?: string
   title: string
   friends: Friend[]
   payerId: string | null

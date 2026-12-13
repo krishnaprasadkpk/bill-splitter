@@ -1,0 +1,27 @@
+.banner {
+  padding: var(--space-3) 14px;
+  border-radius: var(--radius-button);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.success {
+  background: var(--accent-soft);
+  color: var(--accent-soft-text);
+}
+
+.warning {
+  background: var(--warning-bg);
+  color: var(--warning-text);
+}
+
+.danger {
+  border: 1.5px solid var(--danger);
+  background: var(--surface);
+  color: var(--danger);
+}
+
+.info {
+  background: var(--neutral-soft);
+  color: var(--neutral-soft-text);
+}

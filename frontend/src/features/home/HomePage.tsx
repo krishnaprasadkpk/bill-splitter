@@ -1,0 +1,205 @@
+import { Camera } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { useNavigate } from 'react-router'
+import { computeSplit } from '@/features/bill/computeSplit'
+import { hasDraftContent } from '@/features/bill/draftStorage'
+import type { BillState, SplitMode } from '@/features/bill/billTypes'
+import { isSettled, settlementOf } from '@/features/bill/settlement'
+import { useBill } from '@/features/bill/useBill'
+import { PATHS } from '@/features/flow/steps'
+import { formatRupees } from '@/domain/money'
+import { AvatarStack } from '@/shared/ui/Avatar'
+import { Button } from '@/shared/ui/Button'
+import { Card } from '@/shared/ui/Card'
+import { createId } from '@/shared/lib/createId'
+import { Logo } from '@/shared/ui/Logo'
+import { StatusChip } from '@/shared/ui/StatusChip'
+import styles from './HomePage.module.css'
+import {
+  addRecentSplit,
+  loadRecentSplits,
+  saveRecentSplits,
+  type RecentSplit,
+} from './recentSplits'
+
+export function HomePage() {
+  const { state, dispatch } = useBill()
+  const navigate = useNavigate()
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const outcome = computeSplit(state)
+  const [recentSplits, setRecentSplits] = useState(() => loadRecentSplits())
+  const draftSettled = isSettled(state)
+
+  function updateRecentSplits(next: RecentSplit[]) {
+    setRecentSplits(next)
+    saveRecentSplits(next)
+  }
+
+  /** Files the current bill under Recent splits, if it got far enough to have shares. */
+  function withCurrentBill(splits: RecentSplit[]): RecentSplit[] {
+    return settlementOf(state) ? addRecentSplit(splits, { id: createId(), bill: state }) : splits
+  }
+
+  function start(mode: SplitMode, path: string, photo?: File) {
+    updateRecentSplits(withCurrentBill(recentSplits))
+    dispatch({ type: 'billReset', mode, createdAt: new Date().toISOString() })
+    void navigate(path, photo ? { state: { photo } } : undefined)
+  }
+
+  function reopen(split: RecentSplit) {
+    updateRecentSplits(withCurrentBill(recentSplits.filter((entry) => entry.id !== split.id)))
+    dispatch({ type: 'billRestored', bill: split.bill })
+    void navigate(settlePathFor(split.bill))
+  }
+
+  const recentRows = draftSettled ? [{ id: 'current', bill: state }, ...recentSplits] : recentSplits
+
+  return (
+    <main className={styles.home}>
+      <header className={styles.header}>
+        <Logo />
+      </header>
+
+      <div className={styles.intro}>
+        <h1 className={styles.title}>
+          Split the bill.
+          <br />
+          Skip the maths.
+        </h1>
+        <p className={styles.tagline}>Add friends, tick who had what, and everyone pays by UPI.</p>
+      </div>
+
+      {hasDraftContent(state) && !draftSettled && (
+        <Card as="section" aria-labelledby="draft-title" className={styles.draft}>
+          <div className={styles.draftRow}>
+            <div>
+              <h2 id="draft-title" className={styles.draftTitle}>
+                {state.title.trim() || 'Your split in progress'}
+              </h2>
+              <p className={styles.muted}>
+                {outcome.ok
+                  ? `${formatRupees(outcome.total)} · ${String(state.friends.length)} people`
+                  : `${String(state.friends.length)} people · not finished`}
+              </p>
+            </div>
+            <AvatarStack people={state.friends} />
+          </div>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              void navigate(outcome.ok ? PATHS.summary : PATHS.bill)
+            }}
+          >
+            Continue this split
+          </Button>
+        </Card>
+      )}
+
+      <section className={styles.hero} aria-labelledby="scan-title">
+        <p className={styles.heroEyebrow}>Fastest way · no login needed</p>
+        <h2 id="scan-title" className={styles.heroTitle}>
+          Scan a bill
+        </h2>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          aria-label="Bill photo"
+          hidden
+          onChange={(event) => {
+            const file = event.target.files?.[0]
+            event.target.value = ''
+            if (file) start('itemized', PATHS.bill, file)
+          }}
+        />
+        <Button
+          variant="onAccent"
+          onClick={() => {
+            fileInputRef.current?.click()
+          }}
+        >
+          <Camera aria-hidden="true" size={20} />
+          Scan bill photo
+        </Button>
+        <div className={styles.heroLinks}>
+          <button
+            type="button"
+            onClick={() => {
+              start('equal', PATHS.bill)
+            }}
+          >
+            or split equally
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              start('itemized', PATHS.people)
+            }}
+          >
+            Add items by hand
+          </button>
+        </div>
+      </section>
+
+      {recentRows.length > 0 && (
+        <section aria-labelledby="recent-title" className={styles.recent}>
+          <h2 id="recent-title" className={styles.sectionTitle}>
+            Recent splits
+          </h2>
+          <ul className={styles.recentList}>
+            {recentRows.map((split) => (
+              <RecentSplitRow
+                key={split.id}
+                bill={split.bill}
+                onOpen={() => {
+                  if (split.id === 'current') void navigate(settlePathFor(state))
+                  else reopen(split)
+                }}
+              />
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <p className={styles.reassurance}>
+        Payments happen in your UPI app. We never touch your money.
+      </p>
+    </main>
+  )
+}
+
+const dateFormat = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short' })
+
+function settlePathFor(bill: BillState): string {
+  return (settlementOf(bill)?.debtors ?? 0) > 0 ? PATHS.settle : PATHS.summary
+}
+
+function RecentSplitRow({ bill, onOpen }: { bill: BillState; onOpen: () => void }) {
+  const summary = settlementOf(bill)
+  if (!summary) return null
+  const date = bill.createdAt ? dateFormat.format(new Date(bill.createdAt)) : null
+  const details = [date, formatRupees(summary.total), `${String(bill.friends.length)} people`]
+
+  return (
+    <Card as="li">
+      <button type="button" className={styles.recentButton} onClick={onOpen}>
+        <span className={styles.recentText}>
+          <span className={styles.recentTitle}>{bill.title.trim() || 'Bill split'}</span>
+          <span className={styles.muted}>{details.filter(Boolean).join(' · ')}</span>
+        </span>
+        <span className={styles.recentStatus}>
+          <AvatarStack people={bill.friends} max={3} />
+          {summary.pending === 0 ? (
+            <StatusChip tone="success" icon="✓">
+              All settled
+            </StatusChip>
+          ) : (
+            <StatusChip tone="warning" icon="◔">
+              {summary.pending} pending
+            </StatusChip>
+          )}
+        </span>
+      </button>
+    </Card>
+  )
+}

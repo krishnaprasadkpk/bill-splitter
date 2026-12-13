@@ -1,30 +1,44 @@
-import { useEffect, useRef, useState } from 'react'
+import { Camera } from 'lucide-react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { ADJUSTMENT_LABELS } from '@/features/bill/billReducer'
 import { useBill } from '@/features/bill/useBill'
 import { toRupeeInput, type Paise } from '@/domain/money'
+import { Banner } from '@/shared/ui/Banner'
 import { Button } from '@/shared/ui/Button'
 import { Hint } from '@/shared/ui/Hint'
 import { parseReceipt, type ParsedReceipt } from './parseReceipt'
-import { canvasToJpeg, cropPhoto, enhanceCanvasForOcr, type CropArea } from './prepareImage'
-import { ReceiptCrop } from './ReceiptCrop'
+import { canvasToJpeg, enhanceCanvasForOcr, preparePhoto } from './prepareImage'
 import { ReceiptReview, type ReviewRow } from './ReceiptReview'
 import { recognizeText } from './recognizeText'
 import { NotABillError, scanWithAi } from './scanWithAi'
 import styles from './ReceiptScanner.module.css'
+import { createId } from '@/shared/lib/createId'
 
 type ScanState =
   | { step: 'idle'; notice?: string }
-  | { step: 'cropping'; photo: File }
   | { step: 'reading'; progress: number | null }
   | { step: 'review'; rows: ReviewRow[]; total: Paise | null; readOffline: boolean }
   | { step: 'failed'; message: string }
 
-export function ReceiptScanner() {
+interface ReceiptScannerProps {
+  /** A photo picked before this screen opened (from Home); scanning starts with it. */
+  initialPhoto?: File | undefined
+  /** True while reading or reviewing, so the page can hide its own actions. */
+  onBusyChange?: (busy: boolean) => void
+  onAdded?: (itemCount: number) => void
+}
+
+export function ReceiptScanner({ initialPhoto, onBusyChange, onAdded }: ReceiptScannerProps) {
   const { dispatch } = useBill()
-  const [scan, setScan] = useState<ScanState>({ step: 'idle' })
-  const [imageUrl, setImageUrl] = useState<string | null>(null)
+  const [scan, setScan] = useState<ScanState>(() =>
+    initialPhoto ? (isImage(initialPhoto) ? READING : NOT_A_PHOTO) : { step: 'idle' },
+  )
+  const [imageUrl, setImageUrl] = useState<string | null>(() =>
+    initialPhoto && isImage(initialPhoto) ? URL.createObjectURL(initialPhoto) : null,
+  )
   const fileInputRef = useRef<HTMLInputElement>(null)
   const scanControllerRef = useRef<AbortController | null>(null)
+  const busy = scan.step === 'reading' || scan.step === 'review'
 
   // Free the photo's memory when it is replaced or the scanner unmounts.
   useEffect(() => {
@@ -34,30 +48,27 @@ export function ReceiptScanner() {
     }
   }, [imageUrl])
 
-  useEffect(
-    () => () => {
-      scanControllerRef.current?.abort()
-    },
-    [],
-  )
+  useEffect(() => {
+    onBusyChange?.(busy)
+  }, [busy, onBusyChange])
 
   function choosePhoto(file: File) {
-    if (!file.type.startsWith('image/')) {
-      setScan({ step: 'failed', message: 'Choose a photo of the bill (JPG or PNG).' })
+    if (!isImage(file)) {
+      setScan(NOT_A_PHOTO)
       return
     }
     setImageUrl(URL.createObjectURL(file))
-    setScan({ step: 'cropping', photo: file })
+    void readBill(file)
   }
 
-  async function readBill(photo: File, area: CropArea) {
+  async function readBill(photo: File) {
     scanControllerRef.current?.abort()
     const controller = new AbortController()
     scanControllerRef.current = controller
-    setScan({ step: 'reading', progress: null })
+    setScan(READING)
 
     try {
-      const image = await cropPhoto(photo, area)
+      const image = await preparePhoto(photo)
       const { receipt, readOffline } = await readWithAiOrOffline(image, controller.signal)
       if (controller.signal.aborted) return
       setScan({
@@ -65,7 +76,7 @@ export function ReceiptScanner() {
         total: receipt.total,
         readOffline,
         rows: receipt.lines.map((line) => ({
-          id: crypto.randomUUID(),
+          id: createId(),
           kind: line.kind,
           label: line.label,
           amount: toRupeeInput(line.amount),
@@ -131,9 +142,21 @@ export function ReceiptScanner() {
     setImageUrl(null)
     setScan({
       step: 'idle',
-      notice: `Added ${String(items.length)} ${items.length === 1 ? 'item' : 'items'} from the bill. Now tick who had each one.`,
+      notice: `Added ${String(items.length)} ${items.length === 1 ? 'item' : 'items'} from the bill.`,
     })
+    onAdded?.(items.length)
   }
+
+  const readInitialPhoto = useEffectEvent(() => {
+    if (initialPhoto && isImage(initialPhoto)) void readBill(initialPhoto)
+  })
+
+  useEffect(() => {
+    readInitialPhoto()
+    return () => {
+      scanControllerRef.current?.abort()
+    }
+  }, [])
 
   return (
     <div className={styles.scanner}>
@@ -151,17 +174,7 @@ export function ReceiptScanner() {
         }}
       />
 
-      {scan.step === 'cropping' ? (
-        imageUrl && (
-          <ReceiptCrop
-            imageUrl={imageUrl}
-            onConfirm={(area) => {
-              void readBill(scan.photo, area)
-            }}
-            onCancel={cancel}
-          />
-        )
-      ) : scan.step === 'reading' ? (
+      {scan.step === 'reading' ? (
         <div className={styles.reading}>
           <label htmlFor="receipt-progress">
             {scan.progress === null
@@ -169,7 +182,7 @@ export function ReceiptScanner() {
               : `AI reader unavailable, reading offline… ${String(Math.round(scan.progress * 100))}%`}
           </label>
           <progress id="receipt-progress" value={scan.progress ?? undefined} max={1} />
-          <Button variant="secondary" size="small" onClick={cancel}>
+          <Button variant="secondary" onClick={cancel}>
             Cancel
           </Button>
         </div>
@@ -185,29 +198,40 @@ export function ReceiptScanner() {
       ) : (
         <>
           <Button
+            variant="dashed"
             onClick={() => {
               fileInputRef.current?.click()
             }}
           >
-            📷 Scan a bill photo
+            <Camera aria-hidden="true" size={20} />
+            Scan a bill photo
           </Button>
           {scan.step === 'failed' ? (
-            <p role="alert" className={styles.error}>
+            <Banner tone="danger" role="alert">
               {scan.message}
-            </p>
+            </Banner>
           ) : scan.notice ? (
-            <p role="status" className={styles.notice}>
-              {scan.notice}
-            </p>
+            <Banner tone="success" role="status">
+              ✓ {scan.notice}
+            </Banner>
           ) : (
             <Hint>
-              For best results, lay the bill flat in good light and fill most of the photo with it.
-              The cropped photo is sent to Google Gemini to read it. You can check every line before
-              it is added.
+              Lay the bill flat in good light. The photo is sent to Google Gemini to read it, and
+              you check every line before it is added.
             </Hint>
           )}
         </>
       )}
     </div>
   )
+}
+
+const READING: ScanState = { step: 'reading', progress: null }
+const NOT_A_PHOTO: ScanState = {
+  step: 'failed',
+  message: 'Choose a photo of the bill (JPG or PNG).',
+}
+
+function isImage(file: File): boolean {
+  return file.type.startsWith('image/')
 }
