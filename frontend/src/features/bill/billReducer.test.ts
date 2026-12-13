@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { toPaise } from '@/domain/money'
 import { billReducer, initialBillState } from './billReducer'
 import type { BillState } from './billTypes'
 
@@ -79,6 +80,50 @@ describe('billReducer', () => {
       { id: 'a', type: 'tax', label: 'GST', allocation: 'equal', amount: '' },
       { id: 'b', type: 'tip', label: 'Tip', allocation: 'equal', amount: '' },
     ])
+  })
+
+  it('stores the UPI ID on the friend', () => {
+    const state = billReducer(withFriends('Alice'), {
+      type: 'friendUpiIdChanged',
+      id: 'alice',
+      upiId: 'alice@okaxis',
+    })
+    expect(state.friends[0]?.upiId).toBe('alice@okaxis')
+  })
+
+  it('marks and undoes received payments', () => {
+    let state = billReducer(withFriends('Alice', 'Bob'), {
+      type: 'paymentReceived',
+      friendId: 'bob',
+      amount: toPaise(40000),
+    })
+    expect(state.receivedPayments).toEqual({ bob: 40000 })
+
+    state = billReducer(state, { type: 'paymentUndone', friendId: 'bob' })
+    expect(state.receivedPayments).toEqual({})
+  })
+
+  it('clears received payments only when the payer actually changes', () => {
+    const marked = billReducer(withFriends('Alice', 'Bob', 'Carol'), {
+      type: 'paymentReceived',
+      friendId: 'bob',
+      amount: toPaise(40000),
+    })
+
+    expect(billReducer(marked, { type: 'payerSelected', id: 'alice' })).toBe(marked)
+    expect(billReducer(marked, { type: 'payerSelected', id: 'carol' }).receivedPayments).toEqual({})
+  })
+
+  it('drops a removed friend’s payment, or all payments when the payer leaves', () => {
+    let state = withFriends('Alice', 'Bob', 'Carol')
+    state = billReducer(state, { type: 'paymentReceived', friendId: 'bob', amount: toPaise(100) })
+    state = billReducer(state, { type: 'paymentReceived', friendId: 'carol', amount: toPaise(200) })
+
+    const withoutBob = billReducer(state, { type: 'friendRemoved', id: 'bob' })
+    expect(withoutBob.receivedPayments).toEqual({ carol: 200 })
+
+    const withoutPayer = billReducer(state, { type: 'friendRemoved', id: 'alice' })
+    expect(withoutPayer.receivedPayments).toEqual({})
   })
 
   it('never mutates the previous state', () => {

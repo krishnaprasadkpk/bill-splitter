@@ -1,5 +1,6 @@
 import { FriendsSection } from '@/features/friends/FriendsSection'
 import { BillProvider } from '@/features/bill/BillProvider'
+import { SettleUp } from '@/features/settle/SettleUp'
 import { SplitSection } from '@/features/split/SplitSection'
 import { SplitSummary } from '@/features/summary/SplitSummary'
 import { Hint } from '@/shared/ui/Hint'
@@ -16,6 +17,7 @@ export function App() {
         <FriendsSection />
         <SplitSection />
         <SplitSummary />
+        <SettleUp />
       </main>
     </BillProvider>
   )

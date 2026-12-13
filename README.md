@@ -6,8 +6,9 @@ Enter a bill manually or scan a photo of it, tick who had what, and see exactly 
 owes the person who paid. Taxes, service charges, tips, and discounts can be split by item cost or
 equally. All amounts are calculated in paise, so every split adds up to the bill exactly.
 
-> **Status:** in development. Splitting and bill scanning (Gemini through the API, with an offline
-> Tesseract fallback) work. UPI payment links, bill history, and share links are planned.
+> **Status:** in development. Splitting, bill scanning (Gemini through the API, with an offline
+> Tesseract fallback), and UPI settle-up (per-friend payment QR codes and manually marked payments)
+> work. Accounts, groups, and split requests that friends pay from their own phones are planned.
 
 ## Repository layout
 

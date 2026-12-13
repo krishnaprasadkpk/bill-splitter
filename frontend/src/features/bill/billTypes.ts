@@ -1,8 +1,11 @@
 import type { AdjustmentType, AllocationRule } from '@/domain/itemized'
+import type { Paise } from '@/domain/money'
 
 export interface Friend {
   id: string
   name: string
+  /** Where this friend receives money when they paid the bill. Raw input, validated on use. */
+  upiId?: string
 }
 
 export type SplitMode = 'equal' | 'custom' | 'itemized'
@@ -33,4 +36,9 @@ export interface BillState {
   customAmounts: Record<string, string>
   items: ItemDraft[]
   adjustments: AdjustmentDraft[]
+  /**
+   * friendId -> amount the payer confirmed receiving. UPI never reports back to this app, so a
+   * payment only counts once the payer marks it. Storing the amount shows when the bill changed.
+   */
+  receivedPayments: Record<string, Paise>
 }
