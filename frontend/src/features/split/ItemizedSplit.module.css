@@ -1,0 +1,15 @@
+.itemized {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.heading {
+  margin-top: 0.5rem;
+  font-size: 1rem;
+}
+
+.buttonRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
