@@ -216,6 +216,8 @@ The intended experience is **“Pay using an installed compatible UPI app,” no
 - A URI or QR is a request, not proof of payment. Previously shared requests cannot reliably be revoked after a bill is edited.
 - Manual confirmation is sufficient for the learning version. Automated verification would need an eligible provider-supported flow, backend verification, and signed webhook handling; arbitrary personal UPI transfers may not be supported.
 
+**Current implementation (single device):** the app runs on the payer's phone, so the Settle up card shows the payer's UPI ID field and, per friend, an amount-specific QR (scanned from the friend's own phone) and a copy-details fallback. A "Pay with UPI app" button is deliberately omitted there because it would open a UPI app on the payer's phone. The payer marks each payment received; the recorded amount is kept so a later bill change is flagged. The open-app button arrives with accounts and split requests, when each friend views their share on their own device and reports "I paid" for the payer to confirm.
+
 ## 8. Receipt Scanning Design
 
 **Image → text extraction (OCR) → candidate structured fields → user review → validated bill.**
