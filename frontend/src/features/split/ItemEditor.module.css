@@ -1,0 +1,60 @@
+.editor {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+/* Floating the legend lets it sit inside the grid instead of on the border. */
+.legend {
+  float: left;
+  margin: 0;
+}
+
+.legend + * {
+  clear: both;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: end;
+}
+
+.grow {
+  flex: 1 1 10rem;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.chipGroup {
+  display: flex;
+  gap: 0.25rem;
+  align-items: center;
+}
+
+.chip {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.chip:has(input:checked) {
+  border-color: var(--color-accent);
+  font-weight: 600;
+}
+
+.portions {
+  width: auto;
+}

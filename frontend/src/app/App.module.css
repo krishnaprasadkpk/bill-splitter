@@ -1,0 +1,10 @@
+.app {
+  display: grid;
+  gap: var(--space);
+  padding-bottom: 3rem;
+}
+
+.title {
+  margin-top: 0.5rem;
+  font-size: 1.75rem;
+}
