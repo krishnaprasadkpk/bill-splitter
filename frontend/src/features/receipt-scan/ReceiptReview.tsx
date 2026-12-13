@@ -8,10 +8,13 @@ import {
   subtractPaise,
   type Paise,
 } from '@/domain/money'
+import { ActionBar } from '@/shared/ui/ActionBar'
+import { Banner } from '@/shared/ui/Banner'
 import { Button } from '@/shared/ui/Button'
 import { Hint } from '@/shared/ui/Hint'
 import type { ReceiptLineKind } from './parseReceipt'
 import styles from './ReceiptReview.module.css'
+import { createId } from '@/shared/lib/createId'
 
 export interface ReviewRow {
   id: string
@@ -56,21 +59,38 @@ export function ReceiptReview({
 
   return (
     <section className={styles.review} aria-labelledby="receipt-review-title">
-      <h3 id="receipt-review-title">Check the scanned bill</h3>
-      {readOffline && (
-        <p role="alert" className={styles.warning}>
-          The AI reader was busy, so this was read offline and probably has mistakes. Check every
-          line, or cancel and scan again in a minute.
-        </p>
-      )}
+      <h2 id="receipt-review-title" className={styles.title}>
+        Check the lines
+      </h2>
       <Hint>
         Fix any misread names or prices, untick lines that are not part of the bill, then add them.
       </Hint>
-      {imageUrl && (
-        <details>
-          <summary>Show the photo</summary>
-          <img className={styles.photo} src={imageUrl} alt="The scanned bill" />
-        </details>
+
+      <Banner
+        tone={
+          !check.ok
+            ? 'warning'
+            : receiptTotal === null
+              ? 'info'
+              : check.total === receiptTotal
+                ? 'success'
+                : 'warning'
+        }
+        role="status"
+      >
+        {!check.ok
+          ? check.problem
+          : receiptTotal === null
+            ? `Scanned lines add up to ${formatRupees(check.total)}.`
+            : check.total === receiptTotal
+              ? `✓ Matches the bill total of ${formatRupees(receiptTotal)}`
+              : `⚠ Lines add up to ${formatRupees(check.total)}, but the bill says ${formatRupees(receiptTotal)} (difference ${formatRupees(absolute(subtractPaise(receiptTotal, check.total)))}). Look for missed or misread lines.`}
+      </Banner>
+      {readOffline && (
+        <Banner tone="warning" role="alert">
+          The AI reader was busy, so this was read offline and probably has mistakes. Check every
+          line, or cancel and scan again in a minute.
+        </Banner>
       )}
 
       {rows.length === 0 && (
@@ -85,14 +105,16 @@ export function ReceiptReview({
           const line = `line ${String(index + 1)}`
           return (
             <li key={row.id} className={styles.row} data-excluded={!row.included || undefined}>
-              <input
-                type="checkbox"
-                aria-label={`Include ${line}`}
-                checked={row.included}
-                onChange={(event) => {
-                  updateRow(row.id, { included: event.target.checked })
-                }}
-              />
+              <label className={styles.include}>
+                <input
+                  type="checkbox"
+                  aria-label={`Include ${line}`}
+                  checked={row.included}
+                  onChange={(event) => {
+                    updateRow(row.id, { included: event.target.checked })
+                  }}
+                />
+              </label>
               <input
                 className={styles.name}
                 aria-label={`Name of ${line}`}
@@ -129,37 +151,25 @@ export function ReceiptReview({
       </ol>
 
       <Button
-        variant="link"
+        variant="text"
         onClick={() => {
           setRows((current) => [
             ...current,
-            { id: crypto.randomUUID(), kind: 'item', label: '', amount: '', included: true },
+            { id: createId(), kind: 'item', label: '', amount: '', included: true },
           ])
         }}
       >
         + Add a missed line
       </Button>
 
-      <div role="status" className={styles.check}>
-        {!check.ok ? (
-          <p className={styles.warning}>{check.problem}</p>
-        ) : receiptTotal === null ? (
-          <p>Scanned lines add up to {formatRupees(check.total)}.</p>
-        ) : check.total === receiptTotal ? (
-          <p className={styles.success}>
-            ✓ Matches the bill total of {formatRupees(receiptTotal)}.
-          </p>
-        ) : (
-          <p className={styles.warning}>
-            Scanned lines add up to {formatRupees(check.total)}, but the bill says{' '}
-            {formatRupees(receiptTotal)} (difference{' '}
-            {formatRupees(absolute(subtractPaise(receiptTotal, check.total)))}). Look for missed or
-            misread lines.
-          </p>
-        )}
-      </div>
+      {imageUrl && (
+        <details className={styles.photoToggle}>
+          <summary>Show photo</summary>
+          <img className={styles.photo} src={imageUrl} alt="The scanned bill" />
+        </details>
+      )}
 
-      <div className={styles.actions}>
+      <ActionBar>
         <Button
           disabled={!check.ok || included.length === 0}
           onClick={() => {
@@ -171,7 +181,7 @@ export function ReceiptReview({
         <Button variant="secondary" onClick={onCancel}>
           Cancel
         </Button>
-      </div>
+      </ActionBar>
     </section>
   )
 }

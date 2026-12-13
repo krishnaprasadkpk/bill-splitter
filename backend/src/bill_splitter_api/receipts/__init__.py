@@ -1,1 +1,1 @@
-"""Reading restaurant bills from photos."""
+"""Reading bills and receipts from photos."""

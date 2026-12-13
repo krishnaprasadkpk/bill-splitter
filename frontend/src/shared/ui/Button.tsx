@@ -2,16 +2,16 @@ import type { ButtonHTMLAttributes } from 'react'
 import { cx } from '@/shared/lib/cx'
 import styles from './Button.module.css'
 
+export type ButtonVariant = 'primary' | 'onAccent' | 'secondary' | 'text' | 'dashed'
+
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: 'primary' | 'secondary' | 'link'
-  size?: 'medium' | 'small'
+  variant?: ButtonVariant
   danger?: boolean
 }
 
 /** Defaults to type="button" so it never submits a surrounding form by accident. */
 export function Button({
   variant = 'primary',
-  size = 'medium',
   danger = false,
   type = 'button',
   className,
@@ -20,13 +20,7 @@ export function Button({
   return (
     <button
       type={type}
-      className={cx(
-        styles.button,
-        styles[variant],
-        size === 'small' && styles.small,
-        danger && styles.danger,
-        className,
-      )}
+      className={cx(styles.button, styles[variant], danger && styles.danger, className)}
       {...props}
     />
   )

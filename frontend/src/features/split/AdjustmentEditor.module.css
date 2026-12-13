@@ -1,9 +1,0 @@
-.editor {
-  display: grid;
-  grid-template-columns: 1fr minmax(8rem, auto);
-  gap: 0.5rem;
-  align-items: end;
-  padding: 0.75rem;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-}

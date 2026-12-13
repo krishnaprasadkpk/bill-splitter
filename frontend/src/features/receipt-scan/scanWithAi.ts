@@ -20,7 +20,7 @@ export class NotABillError extends Error {
   }
 }
 
-/** Sends the cropped bill photo to the API, which reads it with an AI model. */
+/** Sends the bill photo to the API, which reads it with an AI model. */
 export async function scanWithAi(photo: Blob, signal: AbortSignal): Promise<ParsedReceipt> {
   const body = new FormData()
   body.append('photo', photo, 'bill.jpg')

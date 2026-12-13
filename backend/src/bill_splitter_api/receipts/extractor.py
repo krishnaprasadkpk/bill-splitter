@@ -11,19 +11,25 @@ from .schemas import ExtractedReceipt
 logger = logging.getLogger(__name__)
 
 PROMPT = """\
-You read restaurant bills from India. List every purchased line and every charge exactly as \
+You read bills and receipts from India: restaurants, groceries and supermarkets, movie tickets, \
+pharmacies, shops and online orders. List every purchased line and every charge exactly as \
 printed on this bill.
 
-- item: food and drink. `amount` is the line total (quantity x rate), not the unit rate. \
-`label` is the item name in Title Case, without quantity, rate or serial number; keep sizes \
-such as "300ml".
+- item: anything bought (food, groceries, tickets, products). `amount` is the line total \
+actually charged (quantity or weight x rate), not the unit rate and not the MRP when a lower \
+price is charged. `label` is the item name in Title Case, without quantity, rate, serial number \
+or item code; keep sizes such as "300ml" or "1kg".
 - tax: CGST, SGST, IGST, VAT, cess. One line each, as printed.
 - service-charge: service charge.
-- discount: discounts, and a round off that lowers the bill.
+- discount: discounts and coupons that are subtracted from the bill, and a round off that \
+lowers the bill. Skip "You saved" or "MRP savings" notes that are already included in the \
+item prices.
 - tip: tips.
-- fee: packing, delivery, convenience fees, and a round off that raises the bill.
+- fee: packing, delivery, convenience, booking, handling and platform fees, and a round off \
+that raises the bill.
 
-Give all amounts as positive numbers in rupees. Skip subtotals, item counts, headers, footers \
+Always include a round off line if one is printed, even if it is small or has no sign. Give all \
+amounts as positive numbers in rupees. Skip subtotals, item counts, headers, footers \
 and payment details. `total` is the final amount payable, or null if you cannot read it. Do not \
 guess: leave out any line whose name or amount you cannot read. Set `is_receipt` to false if \
 the image is not a bill.

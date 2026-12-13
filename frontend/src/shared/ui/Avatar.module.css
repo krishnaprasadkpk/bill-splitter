@@ -1,0 +1,30 @@
+.avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--avatar-bg, var(--accent));
+  color: #ffffff;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.stack {
+  display: inline-flex;
+  padding-left: 8px;
+}
+
+.stacked {
+  margin-left: -8px;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+.more {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 0.75rem;
+}

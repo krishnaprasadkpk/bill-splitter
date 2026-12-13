@@ -1,4 +1,5 @@
 .hint {
-  color: var(--color-muted);
-  font-size: 0.9rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
 }

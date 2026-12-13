@@ -39,6 +39,8 @@ uv run fastapi dev src/bill_splitter_api/main.py
 
 - [Project overview](docs/PROJECT_OVERVIEW.md): goals, scope, calculation rules, UPI limits,
   and delivery phases.
+- [UI design brief](docs/UI_DESIGN_BRIEF.md): screens, states, components, and design handoff
+  checklist for the UI redesign.
 - [Frontend README](frontend/README.md): scripts, structure, and conventions.
 - [Backend README](backend/README.md): setup, endpoints, and checks.
 

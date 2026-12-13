@@ -1,25 +1,13 @@
-import { useId, type ReactNode } from 'react'
+import type { HTMLAttributes } from 'react'
+import { cx } from '@/shared/lib/cx'
 import styles from './Card.module.css'
 
-interface CardProps {
-  /** When set, the card becomes a labelled landmark region with this heading. */
-  title?: string
-  children: ReactNode
+interface CardProps extends HTMLAttributes<HTMLElement> {
+  as?: 'div' | 'section' | 'li' | 'article'
+  tone?: 'default' | 'neutral' | 'warning' | 'accent'
 }
 
-export function Card({ title, children }: CardProps) {
-  const headingId = useId()
-
-  if (!title) {
-    return <div className={styles.card}>{children}</div>
-  }
-
-  return (
-    <section className={styles.card} aria-labelledby={headingId}>
-      <h2 id={headingId} className={styles.title}>
-        {title}
-      </h2>
-      {children}
-    </section>
-  )
+/** A bordered surface. No shadows: elevation is shown with an outline only. */
+export function Card({ as: Element = 'div', tone = 'default', className, ...props }: CardProps) {
+  return <Element className={cx(styles.card, styles[tone], className)} {...props} />
 }

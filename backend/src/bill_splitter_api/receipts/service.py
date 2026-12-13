@@ -3,7 +3,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from .schemas import ExtractedReceipt, LineKind, ReceiptLine, ScannedReceipt
 
-# Anything above ₹10 lakh on a restaurant bill is almost certainly a misread phone number or ID.
+# Anything above ₹10 lakh on a shared bill is almost certainly a misread phone number or ID.
 MAX_LINE_PAISE = 10_00_000 * 100
 
 # "Round off", "Round-off", "Rounding", "Rounded off".
@@ -42,6 +42,7 @@ def to_scanned_receipt(extracted: ExtractedReceipt) -> ScannedReceipt:
         total = None
     if total is not None:
         lines = _fix_round_off_direction(lines, total)
+        lines = _add_missing_round_off(lines, total)
     return ScannedReceipt(lines=lines, total=total)
 
 
@@ -67,3 +68,18 @@ def _fix_round_off_direction(lines: list[ReceiptLine], total: int) -> list[Recei
         return lines
     kind = LineKind.FEE if difference > 0 else LineKind.DISCOUNT
     return [*lines[:index], round_off.model_copy(update={"kind": kind}), *lines[index + 1 :]]
+
+
+def _add_missing_round_off(lines: list[ReceiptLine], total: int) -> list[ReceiptLine]:
+    """Adds the round-off line the model skipped, when that alone explains the difference.
+
+    Indian bills round the payable amount to whole rupees, so a gap under ₹1 against a whole-rupee
+    total is the round-off. Larger gaps are left for the user to fix (e.g. a missed item).
+    """
+    if not lines or total % 100 != 0 or any(ROUND_OFF.search(line.label) for line in lines):
+        return lines
+    difference = total - sum(_signed(line) for line in lines)
+    if difference == 0 or abs(difference) >= 100:
+        return lines
+    kind = LineKind.FEE if difference > 0 else LineKind.DISCOUNT
+    return [*lines, ReceiptLine(kind=kind, label="Round off", amount=abs(difference))]

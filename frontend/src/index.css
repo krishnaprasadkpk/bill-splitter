@@ -1,33 +1,94 @@
-/* Global styles: design tokens, reset, and base element styles only.
+/* Global styles: design tokens (docs/DESIGN_HANDOFF.md section 2), reset, and base elements.
    Component styles live next to each component in *.module.css files. */
 
 :root {
-  --color-text: #1f2328;
-  --color-muted: #59636e;
-  --color-bg: #ffffff;
-  --color-border: #d1d9e0;
-  --color-accent: #0b6e4f;
-  --color-on-accent: #ffffff;
-  --color-danger: #c62828;
-  --radius: 8px;
-  --space: 1rem;
+  --bg: #fbf8f3;
+  --surface: #ffffff;
+  --text: #1b1b1f;
+  --muted: #5f5b66;
+  --border: #e7e1d8;
+  --border-strong: #cfc7bb;
+  --border-dashed: #9a9288;
+  --accent: #0b6b57;
+  --on-accent: #ffffff;
+  --accent-soft: #e3f2ee;
+  --accent-soft-text: #0a4f40;
+  --neutral-soft: #f3eee6;
+  --neutral-soft-text: #4a4650;
+  --warning-bg: #fff1d6;
+  --warning-text: #7a4a00;
+  --warning-border: #b45309;
+  --warning-card-bg: #fff8ec;
+  --warning-card-text: #8a4b00;
+  --disabled-bg: #cfc7bb;
+  --disabled-text: #4a4650;
+  --danger: #b3261e;
 
-  font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
-  line-height: 1.5;
-  color: var(--color-text);
-  background: var(--color-bg);
-  color-scheme: light dark;
+  /* White initials on every colour pass 4.5:1. */
+  --avatar-1: #b4432a;
+  --avatar-2: #1f6fb2;
+  --avatar-3: #7a3fa0;
+  --avatar-4: #8a6100;
+  --avatar-5: #0f766e;
+  --avatar-6: #b4235a;
+  --avatar-7: #4a55b5;
+  --avatar-8: #5b6b1f;
+  --avatar-9: #3d6680;
+  --avatar-10: #a3461a;
+
+  --font: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
+
+  --radius-card: 16px;
+  --radius-hero: 20px;
+  --radius-button: 14px;
+  --radius-pill: 22px;
+  --radius-chip: 20px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --screen-pad: 20px;
+
+  --tap-min: 44px;
+  --tap-primary: 48px;
+
+  font-family: var(--font);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+  color: var(--text);
+  background: var(--bg);
+  color-scheme: light;
 }
 
+/* Proposed dark palette (not in the mockups yet); every text pair passes 4.5:1. */
 @media (prefers-color-scheme: dark) {
   :root {
-    --color-text: #f0f6fc;
-    --color-muted: #9198a1;
-    --color-bg: #0d1117;
-    --color-border: #3d444d;
-    --color-accent: #3fb950;
-    --color-on-accent: #0d1117;
-    --color-danger: #f85149;
+    --bg: #151412;
+    --surface: #1e1c19;
+    --text: #f3efe8;
+    --muted: #aba59c;
+    --border: #36322c;
+    --border-strong: #4f4941;
+    --border-dashed: #6e675d;
+    --accent: #5cc7a6;
+    --on-accent: #062a21;
+    --accent-soft: #143a31;
+    --accent-soft-text: #a8e6d3;
+    --neutral-soft: #2a2723;
+    --neutral-soft-text: #d6d0c6;
+    --warning-bg: #3d2c0d;
+    --warning-text: #ffd48a;
+    --warning-border: #e08a2e;
+    --warning-card-bg: #2a2011;
+    --warning-card-text: #ffc874;
+    --disabled-bg: #3a3631;
+    --disabled-text: #b8b1a6;
+    --danger: #ff8a80;
+
+    color-scheme: dark;
   }
 }
 
@@ -39,24 +100,26 @@
 
 body {
   margin: 0;
-}
-
-#root {
-  max-width: 40rem;
-  min-height: 100svh;
-  margin: 0 auto;
-  padding: var(--space);
+  -webkit-tap-highlight-color: transparent;
 }
 
 h1,
 h2,
 h3,
-p {
+p,
+ul,
+ol {
   margin: 0;
 }
 
+ul,
+ol {
+  padding: 0;
+  list-style: none;
+}
+
 :focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -68,39 +131,56 @@ fieldset {
 }
 
 legend {
-  margin-bottom: 0.5rem;
   padding: 0;
-  font-weight: 600;
-}
-
-label {
-  font-weight: 500;
 }
 
 input,
 select,
-button {
-  min-height: 2.75rem;
+button,
+textarea {
   font: inherit;
   color: inherit;
 }
 
-input,
+input[type='text'],
+input[type='email'],
+input[type='password'],
+input:not([type]),
 select {
   width: 100%;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  background: var(--color-bg);
+  min-height: var(--tap-min);
+  padding: 0 var(--space-4);
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--radius-button);
+  background: var(--surface);
 }
 
 input[type='checkbox'],
 input[type='radio'] {
-  width: 1.25rem;
-  min-height: 1.25rem;
-  accent-color: var(--color-accent);
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--accent);
 }
 
 button {
   cursor: pointer;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }
