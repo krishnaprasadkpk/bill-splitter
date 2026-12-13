@@ -1,4 +1,5 @@
 import { DEFAULT_ALLOCATION, type AdjustmentType } from '@/domain/itemized'
+import type { Paise } from '@/domain/money'
 import type { AdjustmentDraft, BillState, ItemDraft, SplitMode } from './billTypes'
 
 export const initialBillState: BillState = {
@@ -10,6 +11,7 @@ export const initialBillState: BillState = {
   customAmounts: {},
   items: [],
   adjustments: [],
+  receivedPayments: {},
 }
 
 export const ADJUSTMENT_LABELS: Readonly<Record<AdjustmentType, string>> = {
@@ -26,6 +28,9 @@ export type BillAction =
   | { type: 'friendAdded'; id: string; name: string }
   | { type: 'friendRemoved'; id: string }
   | { type: 'payerSelected'; id: string | null }
+  | { type: 'friendUpiIdChanged'; id: string; upiId: string }
+  | { type: 'paymentReceived'; friendId: string; amount: Paise }
+  | { type: 'paymentUndone'; friendId: string }
   | { type: 'modeChanged'; mode: SplitMode }
   | { type: 'totalChanged'; total: string }
   | { type: 'customAmountChanged'; friendId: string; amount: string }
@@ -66,6 +71,8 @@ export function billReducer(state: BillState, action: BillAction): BillState {
         friends: state.friends.filter((friend) => friend.id !== action.id),
         payerId: state.payerId === action.id ? null : state.payerId,
         customAmounts: omitKey(state.customAmounts, action.id),
+        receivedPayments:
+          state.payerId === action.id ? {} : omitKey(state.receivedPayments, action.id),
         items: state.items.map((item) => ({
           ...item,
           portions: omitKey(item.portions, action.id),
@@ -73,7 +80,27 @@ export function billReducer(state: BillState, action: BillAction): BillState {
       }
 
     case 'payerSelected':
-      return { ...state, payerId: action.id }
+      // Friends paid a different person, so earlier confirmations no longer apply.
+      return action.id === state.payerId
+        ? state
+        : { ...state, payerId: action.id, receivedPayments: {} }
+
+    case 'friendUpiIdChanged':
+      return {
+        ...state,
+        friends: state.friends.map((friend) =>
+          friend.id === action.id ? { ...friend, upiId: action.upiId } : friend,
+        ),
+      }
+
+    case 'paymentReceived':
+      return {
+        ...state,
+        receivedPayments: { ...state.receivedPayments, [action.friendId]: action.amount },
+      }
+
+    case 'paymentUndone':
+      return { ...state, receivedPayments: omitKey(state.receivedPayments, action.friendId) }
 
     case 'modeChanged':
       return { ...state, mode: action.mode }
