@@ -288,7 +288,9 @@ This section is a recommendation for learning, not a requirement to install ever
 
 **Initial architecture:** React UI → validated bill state → pure split calculator → summary and settlement UI. OCR produces editable draft input; it never bypasses validation. Payments occur outside the application in the UPI app.
 
-A backend phase will add authenticated registration, shared friend profiles with owner-controlled UPI details, access control, and durable storage. Shared bill links can accompany that phase. A verified payment-provider integration remains optional and subject to eligibility. No backend framework or database is committed yet.
+A backend phase adds authenticated registration, shared friend profiles with owner-controlled UPI details, access control, and durable storage. Shared bill links can accompany that phase. A verified payment-provider integration remains optional and subject to eligibility.
+
+**Current implementation (accounts):** the FastAPI backend stores users in PostgreSQL (SQLAlchemy + Alembic). Sign-up and login use email + password (Argon2 hashes); the session is a short-lived JWT access cookie plus a rotating refresh cookie, both httpOnly and SameSite=Lax, with the frontend and API served from one origin. Accounts are optional: guests can still split and settle on one device. A signed-in user saves their name and UPI ID once and can fill it into Settle up with one tap. Groups, invites, and split requests build on these accounts next.
 
 ## 12. React Learning and Interview Roadmap
 
