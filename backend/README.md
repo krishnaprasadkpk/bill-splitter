@@ -60,6 +60,12 @@ uv run fastapi dev src/bill_splitter_api/main.py
 | POST   | `/api/auth/logout`   | Ends the session and clears the cookies                             |
 | GET    | `/api/me`            | The signed-in user (401 otherwise)                                  |
 | PATCH  | `/api/me`            | Update `name` and/or `upi_id` (`null` clears the UPI ID)            |
+| GET    | `/api/splits`        | The user's 20 most recently updated splits                          |
+| PUT    | `/api/splits/{id}`   | `{ bill }` → create or replace that split (safe to retry)           |
+| DELETE | `/api/splits/{id}`   | Delete a split (204, also when it's already gone)                   |
+
+Splits are stored as JSONB documents owned by the frontend. The browser creates the ids, so
+saving is an idempotent upsert. The server checks only that the bill is an object under 64 KB.
 
 ## Database migrations
 
@@ -94,6 +100,10 @@ src/bill_splitter_api/
     models.py        users and refresh_tokens tables
     security.py      password hashing and tokens (pure, no database)
     schemas.py       request and response models, UPI ID validation
+  splits/
+    router.py        list, save (upsert), and delete the signed-in user's splits
+    models.py        splits table (bill stored as JSONB)
+    schemas.py       split id and bill size checks
   receipts/
     router.py        upload validation and HTTP errors
     extractor.py     Gemini call behind a ReceiptExtractor protocol (faked in tests)
