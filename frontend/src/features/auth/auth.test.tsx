@@ -52,6 +52,21 @@ describe('Accounts', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('already exists')
   })
 
+  it('asks for a real email before calling the server', async () => {
+    const fetchMock = stubAuthApi()
+    const user = userEvent.setup()
+    renderApp('/signup')
+
+    await user.type(screen.getByLabelText('Your name'), 'Krish')
+    await user.type(screen.getByLabelText('Email'), 'K@12345678')
+    await user.type(screen.getByLabelText('Password'), FAKE_PASSWORD)
+    await user.click(screen.getByRole('button', { name: 'Create account' }))
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter a valid email')
+    expect(screen.getByLabelText('Email')).toHaveAttribute('aria-invalid', 'true')
+    expect(fetchMock).not.toHaveBeenCalledWith('/api/auth/signup', expect.anything())
+  })
+
   it('sends guests from the account page to sign in', async () => {
     renderApp('/account')
 

@@ -12,6 +12,9 @@ import styles from './auth.module.css'
 
 type Mode = 'login' | 'signup'
 
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const INVALID_EMAIL = 'Enter a valid email, like name@gmail.com.'
+
 export function AuthPage({ mode }: { mode: Mode }) {
   const auth = useAuth()
   const nameId = useId()
@@ -30,6 +33,11 @@ export function AuthPage({ mode }: { mode: Mode }) {
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
+    // Browsers accept "name@host" without a domain; the API needs a real address.
+    if (!EMAIL_PATTERN.test(email.trim())) {
+      setError(INVALID_EMAIL)
+      return
+    }
     setBusy(true)
     setError(null)
     try {
@@ -79,9 +87,11 @@ export function AuthPage({ mode }: { mode: Mode }) {
             autoCapitalize="none"
             spellCheck={false}
             required
+            aria-invalid={error === INVALID_EMAIL}
             value={email}
             onChange={(event) => {
               setEmail(event.target.value)
+              if (error === INVALID_EMAIL) setError(null)
             }}
           />
         </Field>
@@ -138,7 +148,7 @@ function messageFor(error: unknown): string {
     case 409:
       return 'An account with this email already exists. Sign in instead.'
     case 422:
-      return 'Check your details and try again.'
+      return 'Check your name, email, and password, then try again.'
     default:
       return 'Something went wrong on our side. Try again in a moment.'
   }
