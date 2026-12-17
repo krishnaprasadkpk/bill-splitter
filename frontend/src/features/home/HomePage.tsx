@@ -1,4 +1,4 @@
-import { Camera } from 'lucide-react'
+import { Camera, Trash2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { AUTH_PATHS } from '@/features/auth/paths'
@@ -11,50 +11,61 @@ import { useBill } from '@/features/bill/useBill'
 import { PATHS } from '@/features/flow/steps'
 import { formatRupees } from '@/domain/money'
 import { AvatarStack, Avatar } from '@/shared/ui/Avatar'
+import { Banner } from '@/shared/ui/Banner'
 import { Button } from '@/shared/ui/Button'
 import { Card } from '@/shared/ui/Card'
 import { createId } from '@/shared/lib/createId'
 import { Logo } from '@/shared/ui/Logo'
 import { StatusChip } from '@/shared/ui/StatusChip'
 import styles from './HomePage.module.css'
-import {
-  addRecentSplit,
-  loadRecentSplits,
-  saveRecentSplits,
-  type RecentSplit,
-} from './recentSplits'
+import type { RecentSplit } from './recentSplits'
+import { useRecentSplits } from './useRecentSplits'
 
 export function HomePage() {
   const { state, dispatch } = useBill()
   const navigate = useNavigate()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const outcome = computeSplit(state)
-  const [recentSplits, setRecentSplits] = useState(() => loadRecentSplits())
+  const recent = useRecentSplits()
+  const [deleted, setDeleted] = useState<{ split: RecentSplit; wasOpen: boolean } | null>(null)
   const draftSettled = isSettled(state)
 
-  function updateRecentSplits(next: RecentSplit[]) {
-    setRecentSplits(next)
-    saveRecentSplits(next)
-  }
-
-  /** Files the current bill under Recent splits, if it got far enough to have shares. */
-  function withCurrentBill(splits: RecentSplit[]): RecentSplit[] {
-    return settlementOf(state) ? addRecentSplit(splits, { id: createId(), bill: state }) : splits
+  /** Files the open bill under Recent splits, if it got far enough to have shares. */
+  function fileOpenBill() {
+    if (!settlementOf(state)) return
+    const id = state.id ?? createId()
+    recent.save({ id, bill: { ...state, id } })
   }
 
   function start(mode: SplitMode, path: string, photo?: File) {
-    updateRecentSplits(withCurrentBill(recentSplits))
-    dispatch({ type: 'billReset', mode, createdAt: new Date().toISOString() })
+    fileOpenBill()
+    setDeleted(null)
+    dispatch({ type: 'billReset', mode, id: createId(), createdAt: new Date().toISOString() })
     void navigate(path, photo ? { state: { photo } } : undefined)
   }
 
   function reopen(split: RecentSplit) {
-    updateRecentSplits(withCurrentBill(recentSplits.filter((entry) => entry.id !== split.id)))
-    dispatch({ type: 'billRestored', bill: split.bill })
+    fileOpenBill()
+    dispatch({ type: 'billRestored', bill: { ...split.bill, id: split.id } })
     void navigate(settlePathFor(split.bill))
   }
 
-  const recentRows = draftSettled ? [{ id: 'current', bill: state }, ...recentSplits] : recentSplits
+  function remove(split: RecentSplit, wasOpen: boolean) {
+    if (wasOpen) dispatch({ type: 'billReset', mode: state.mode })
+    recent.remove(split.id)
+    setDeleted({ split, wasOpen })
+  }
+
+  function undoDelete() {
+    if (!deleted) return
+    if (deleted.wasOpen) dispatch({ type: 'billRestored', bill: deleted.split.bill })
+    else recent.save(deleted.split)
+    setDeleted(null)
+  }
+
+  // The open bill is shown from memory (it may have changed since it was saved).
+  const openRow = draftSettled ? [{ id: state.id ?? 'open', bill: state }] : []
+  const recentRows = [...openRow, ...recent.splits.filter((split) => split.id !== state.id)]
 
   return (
     <main className={styles.home}>
@@ -144,23 +155,42 @@ export function HomePage() {
         </div>
       </section>
 
-      {recentRows.length > 0 && (
+      {(recentRows.length > 0 || recent.failed || deleted) && (
         <section aria-labelledby="recent-title" className={styles.recent}>
           <h2 id="recent-title" className={styles.sectionTitle}>
             Recent splits
           </h2>
-          <ul className={styles.recentList}>
-            {recentRows.map((split) => (
-              <RecentSplitRow
-                key={split.id}
-                bill={split.bill}
-                onOpen={() => {
-                  if (split.id === 'current') void navigate(settlePathFor(state))
-                  else reopen(split)
-                }}
-              />
-            ))}
-          </ul>
+          {deleted && (
+            <Banner tone="info" role="status" className={styles.deletedBanner}>
+              <span>Split deleted.</span>
+              <button type="button" className={styles.undoButton} onClick={undoDelete}>
+                Undo
+              </button>
+            </Banner>
+          )}
+          {recent.failed && (
+            <p className={styles.muted}>Couldn't load your saved splits. Check your internet.</p>
+          )}
+          {recentRows.length > 0 && (
+            <ul className={styles.recentList}>
+              {recentRows.map((split) => {
+                const isOpen = split.bill === state
+                return (
+                  <RecentSplitRow
+                    key={split.id}
+                    bill={split.bill}
+                    onOpen={() => {
+                      if (isOpen) void navigate(settlePathFor(state))
+                      else reopen(split)
+                    }}
+                    onDelete={() => {
+                      remove(split, isOpen)
+                    }}
+                  />
+                )
+              })}
+            </ul>
+          )}
         </section>
       )}
 
@@ -195,17 +225,26 @@ function settlePathFor(bill: BillState): string {
   return (settlementOf(bill)?.debtors ?? 0) > 0 ? PATHS.settle : PATHS.summary
 }
 
-function RecentSplitRow({ bill, onOpen }: { bill: BillState; onOpen: () => void }) {
+function RecentSplitRow({
+  bill,
+  onOpen,
+  onDelete,
+}: {
+  bill: BillState
+  onOpen: () => void
+  onDelete: () => void
+}) {
   const summary = settlementOf(bill)
   if (!summary) return null
+  const title = bill.title.trim() || 'Bill split'
   const date = bill.createdAt ? dateFormat.format(new Date(bill.createdAt)) : null
   const details = [date, formatRupees(summary.total), `${String(bill.friends.length)} people`]
 
   return (
-    <Card as="li">
+    <Card as="li" className={styles.recentRow}>
       <button type="button" className={styles.recentButton} onClick={onOpen}>
         <span className={styles.recentText}>
-          <span className={styles.recentTitle}>{bill.title.trim() || 'Bill split'}</span>
+          <span className={styles.recentTitle}>{title}</span>
           <span className={styles.muted}>{details.filter(Boolean).join(' · ')}</span>
         </span>
         <span className={styles.recentStatus}>
@@ -220,6 +259,14 @@ function RecentSplitRow({ bill, onOpen }: { bill: BillState; onOpen: () => void 
             </StatusChip>
           )}
         </span>
+      </button>
+      <button
+        type="button"
+        className={styles.deleteButton}
+        aria-label={`Delete ${title}`}
+        onClick={onDelete}
+      >
+        <Trash2 aria-hidden="true" size={18} />
       </button>
     </Card>
   )

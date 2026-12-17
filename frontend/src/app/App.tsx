@@ -14,11 +14,13 @@ import { SettleStep } from '@/features/flow/SettleStep'
 import { PATHS } from '@/features/flow/steps'
 import { SummaryStep } from '@/features/flow/SummaryStep'
 import { HomePage } from '@/features/home/HomePage'
+import { SplitSync } from '@/features/home/SplitSync'
 
 export function App({ initialState }: { initialState?: BillState }) {
   return (
     <AuthProvider>
       <BillProvider {...(initialState ? { initialState } : {})}>
+        <SplitSync />
         <Routes>
           <Route path={PATHS.home} element={<HomePage />} />
           <Route path={PATHS.bill} element={<BillStep />} />

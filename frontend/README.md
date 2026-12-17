@@ -40,6 +40,7 @@ src/
     auth/           Optional accounts: sign in/up pages, account page, AuthProvider (useAuth)
     bill/           Bill state: reducer, context, and the derived split (computeSplit)
     friends/        Add/remove friends and choose the payer
+    home/           Home screen and Recent splits (browser for guests, account when signed in)
     receipt-scan/   Read a bill photo (Tesseract.js OCR), parse lines, review before adding
     split/          Equal, custom, and item-based split inputs
     summary/        Per-friend breakdown and amounts owed

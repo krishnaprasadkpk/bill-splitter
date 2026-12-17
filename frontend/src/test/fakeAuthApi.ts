@@ -9,13 +9,21 @@ export interface FakeUser {
 
 export const FAKE_PASSWORD = 'correct horse'
 
+export interface FakeSplit {
+  id: string
+  bill: Record<string, unknown>
+}
+
 /**
  * Replaces fetch with an in-memory version of the accounts API: sign up, log in, log out,
- * read and update the profile. Pass a user to start signed in.
+ * read and update the profile, and the signed-in user's saved splits.
+ * Pass a user to start signed in, and splits (newest first) to start with saved splits.
  */
-export function stubAuthApi(signedIn: FakeUser | null = null) {
+export function stubAuthApi(signedIn: FakeUser | null = null, savedSplits: FakeSplit[] = []) {
   let user = signedIn
   const accounts = new Map<string, FakeUser>(signedIn ? [[signedIn.email, signedIn]] : [])
+  // Newest first, like the real API.
+  let splits = [...savedSplits]
 
   function respond(status: number, body?: unknown): Response {
     return body === undefined ? new Response(null, { status }) : Response.json(body, { status })
@@ -54,6 +62,16 @@ export function stubAuthApi(signedIn: FakeUser | null = null) {
       user = { ...user, ...body }
       accounts.set(user.email, user)
       return Promise.resolve(respond(200, user))
+    }
+    if (path.startsWith('/api/splits')) {
+      if (!user) return Promise.resolve(respond(401))
+      const id = decodeURIComponent(path.slice('/api/splits/'.length))
+      if (method === 'GET') return Promise.resolve(respond(200, splits))
+      splits = splits.filter((split) => split.id !== id)
+      if (method === 'DELETE') return Promise.resolve(respond(204))
+      const saved = { id, bill: body.bill as unknown as Record<string, unknown> }
+      splits = [saved, ...splits]
+      return Promise.resolve(respond(200, saved))
     }
     return Promise.resolve(respond(404))
   })
