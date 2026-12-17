@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from .accounts.router import router as accounts_router
 from .config import get_settings
 from .receipts.router import router as receipts_router
+from .splits.router import router as splits_router
 
 
 @asynccontextmanager
@@ -26,11 +27,12 @@ def create_app() -> FastAPI:
         CORSMiddleware,
         allow_origins=settings.cors_origins,
         allow_credentials=True,
-        allow_methods=["GET", "POST", "PATCH"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
         allow_headers=["*"],
     )
     app.include_router(accounts_router)
     app.include_router(receipts_router)
+    app.include_router(splits_router)
 
     @app.get("/api/health", tags=["health"])
     def health() -> dict[str, str]:

@@ -36,7 +36,7 @@ def database(migrated_database: None) -> None:
     async def truncate() -> None:
         connection = await asyncpg.connect(TEST_DATABASE_URL.replace("+asyncpg", ""))
         try:
-            await connection.execute("TRUNCATE users, refresh_tokens")
+            await connection.execute("TRUNCATE users, refresh_tokens, splits")
         finally:
             await connection.close()
 

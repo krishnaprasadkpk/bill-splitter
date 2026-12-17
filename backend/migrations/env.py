@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from bill_splitter_api.accounts import models as _accounts_models  # noqa: F401 (registers tables)
 from bill_splitter_api.config import Settings
 from bill_splitter_api.db import Base
+from bill_splitter_api.splits import models as _splits_models  # noqa: F401
 
 config = context.config
 if config.config_file_name is not None and config.attributes.get("configure_logger", True):
