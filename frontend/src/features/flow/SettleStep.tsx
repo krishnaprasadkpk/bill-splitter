@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
 import { Link, Navigate } from 'react-router'
+import { useAuth } from '@/features/auth/useAuth'
 import { computeSplit, type SummaryRow } from '@/features/bill/computeSplit'
 import type { Friend } from '@/features/bill/billTypes'
 import { useBill } from '@/features/bill/useBill'
@@ -30,6 +31,7 @@ function statusOf(row: SummaryRow, received: Paise | undefined): Status {
 /** The payer ticks off each friend once the money shows up in their bank or UPI app. */
 export function SettleStep() {
   const { state, dispatch } = useBill()
+  const { user } = useAuth()
   const isDesktop = useMediaQuery(DESKTOP_QUERY)
   const upiInputId = useId()
   const upiErrorId = useId()
@@ -167,6 +169,16 @@ export function SettleStep() {
         <p id={upiErrorId} className={styles.error}>
           Enter a UPI ID like name@okaxis or 9876543210@ybl.
         </p>
+      )}
+      {upiInput.trim() === '' && user?.upiId && (
+        <Button
+          variant="secondary"
+          onClick={() => {
+            dispatch({ type: 'friendUpiIdChanged', id: payer.id, upiId: user.upiId ?? '' })
+          }}
+        >
+          Use my UPI ID ({user.upiId})
+        </Button>
       )}
 
       <div className={styles.progress}>

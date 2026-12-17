@@ -1,6 +1,8 @@
 import { Camera } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
+import { AUTH_PATHS } from '@/features/auth/paths'
+import { useAuth } from '@/features/auth/useAuth'
 import { computeSplit } from '@/features/bill/computeSplit'
 import { hasDraftContent } from '@/features/bill/draftStorage'
 import type { BillState, SplitMode } from '@/features/bill/billTypes'
@@ -8,7 +10,7 @@ import { isSettled, settlementOf } from '@/features/bill/settlement'
 import { useBill } from '@/features/bill/useBill'
 import { PATHS } from '@/features/flow/steps'
 import { formatRupees } from '@/domain/money'
-import { AvatarStack } from '@/shared/ui/Avatar'
+import { AvatarStack, Avatar } from '@/shared/ui/Avatar'
 import { Button } from '@/shared/ui/Button'
 import { Card } from '@/shared/ui/Card'
 import { createId } from '@/shared/lib/createId'
@@ -58,6 +60,7 @@ export function HomePage() {
     <main className={styles.home}>
       <header className={styles.header}>
         <Logo />
+        <AccountLink />
       </header>
 
       <div className={styles.intro}>
@@ -169,6 +172,24 @@ export function HomePage() {
 }
 
 const dateFormat = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short' })
+
+/** Sign-in link for guests, avatar link to the account page once signed in. */
+function AccountLink() {
+  const { status, user } = useAuth()
+  if (status === 'loading') return null
+  if (!user) {
+    return (
+      <Link to={AUTH_PATHS.login} className={styles.signIn}>
+        Sign in
+      </Link>
+    )
+  }
+  return (
+    <Link to={AUTH_PATHS.account} className={styles.accountLink} aria-label="Your account">
+      <Avatar person={user} />
+    </Link>
+  )
+}
 
 function settlePathFor(bill: BillState): string {
   return (settlementOf(bill)?.debtors ?? 0) > 0 ? PATHS.settle : PATHS.summary

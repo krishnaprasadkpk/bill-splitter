@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
-import { afterEach, vi } from 'vitest'
+import { afterEach, beforeEach, vi } from 'vitest'
+import { stubAuthApi } from './fakeAuthApi'
 
 // jsdom has no layout engine, so media queries never match (tests see the phone layout).
 Object.defineProperty(window, 'matchMedia', {
@@ -17,7 +18,13 @@ Object.defineProperty(window, 'matchMedia', {
   })),
 })
 
+// Every test starts as a guest against a fake API, so nothing touches the network.
+beforeEach(() => {
+  stubAuthApi()
+})
+
 afterEach(() => {
   cleanup()
   localStorage.clear()
+  vi.unstubAllGlobals()
 })
