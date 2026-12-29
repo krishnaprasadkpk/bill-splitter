@@ -33,8 +33,9 @@ uv run fastapi dev src/bill_splitter_api/main.py
 - API docs: http://localhost:8000/docs
 - The frontend dev server forwards `/api` requests here, so run both together.
 - Without a key, `/api/receipts/scan` returns 503 and the app falls back to the offline reader.
-- If Gemini is overloaded (503) or rate limited (429), the API retries once and then tries each
-  model in `GEMINI_FALLBACK_MODELS` in order. It only returns 502 when every model fails.
+- If a Gemini model is overloaded (503), rate limited (429) or doesn't answer within
+  `GEMINI_TIMEOUT_SECONDS` (default 10, Gemini then returns 504), the API moves straight on to
+  each model in `GEMINI_FALLBACK_MODELS` in order. It only returns 502 when every model fails.
 - Set `COOKIE_SECURE=false` locally. Browsers drop `Secure` cookies over plain http (for example
   when testing on your phone over Wi-Fi).
 

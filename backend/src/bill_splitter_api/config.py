@@ -20,8 +20,15 @@ class Settings(BaseSettings):
 
     gemini_api_key: SecretStr | None = None
     gemini_model: str = "gemini-3.8-flash"
-    # Tried in order when the main model is overloaded or rate limited.
-    gemini_fallback_models: list[str] = ["gemini-3.7-flash", "gemini-3.5-flash-lite"]
+    # Tried in order when the main model is overloaded, rate limited or too slow. All are on the
+    # free tier; the Flash-Lite models come last because they are less accurate but rarely busy.
+    gemini_fallback_models: list[str] = [
+        "gemini-4-hydrogen",
+        "gemini-3.5-flash-lite",
+        "gemini-3.1-flash-lite",
+    ]
+    # Each model gets this long to answer before the next one is tried.
+    gemini_timeout_seconds: float = 10
     cors_origins: list[str] = ["http://localhost:5173"]
     max_upload_bytes: int = 8 * 1024 * 1024
 

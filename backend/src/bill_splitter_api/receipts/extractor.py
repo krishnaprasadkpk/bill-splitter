@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from collections.abc import Sequence
 from typing import Protocol
@@ -49,33 +50,39 @@ _FALLBACK_STATUS_CODES = {429, 500, 502, 503, 504}
 
 
 class GeminiReceiptExtractor:
-    def __init__(self, client: genai.Client, models: Sequence[str]) -> None:
+    def __init__(
+        self, client: genai.Client, models: Sequence[str], timeout_seconds: float = 10
+    ) -> None:
         if not models:
             raise ValueError("At least one Gemini model is required")
         self._client = client
         self._models = list(dict.fromkeys(models))
+        self._timeout_seconds = timeout_seconds
 
     async def extract(self, image: bytes, mime_type: str) -> ExtractedReceipt:
         contents = [types.Part.from_bytes(data=image, mime_type=mime_type), PROMPT]
         for index, model in enumerate(self._models):
             try:
-                response = await self._client.aio.models.generate_content(
-                    model=model,
-                    contents=contents,
-                    config=types.GenerateContentConfig(
-                        temperature=0,
-                        response_mime_type="application/json",
-                        response_schema=ExtractedReceipt,
-                    ),
-                )
-            except errors.APIError as error:
-                is_last = index == len(self._models) - 1
-                if error.code in _FALLBACK_STATUS_CODES and not is_last:
-                    logger.warning(
-                        "Gemini model %s unavailable (%s), trying next", model, error.code
+                # An overloaded model can stall for minutes without answering, so each model
+                # gets a deadline. Cancelling here works whichever HTTP library the SDK uses.
+                async with asyncio.timeout(self._timeout_seconds):
+                    response = await self._client.aio.models.generate_content(
+                        model=model,
+                        contents=contents,
+                        config=types.GenerateContentConfig(
+                            temperature=0,
+                            response_mime_type="application/json",
+                            response_schema=ExtractedReceipt,
+                        ),
                     )
+            except (errors.APIError, TimeoutError) as error:
+                is_last = index == len(self._models) - 1
+                # Too slow counts like Gemini's own 504: another model may still answer.
+                code = error.code if isinstance(error, errors.APIError) else 504
+                if code in _FALLBACK_STATUS_CODES and not is_last:
+                    logger.warning("Gemini model %s unavailable (%s), trying next", model, code)
                     continue
-                raise ExtractionError(f"Gemini request failed: {error}") from error
+                raise ExtractionError(f"Gemini request failed: {error!r}") from error
             return self._parse(response)
         raise AssertionError("unreachable")
 
