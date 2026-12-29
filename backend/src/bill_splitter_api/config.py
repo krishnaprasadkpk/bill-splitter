@@ -1,5 +1,6 @@
 from datetime import timedelta
 from functools import lru_cache
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -35,8 +36,19 @@ class Settings(BaseSettings):
     @field_validator("database_url")
     @classmethod
     def _use_asyncpg(cls, url: str) -> str:
-        # Hosts hand out plain `postgresql://` URLs; SQLAlchemy needs the async driver named.
-        return url.replace("postgresql://", "postgresql+asyncpg://", 1)
+        # Hosts hand out plain `postgres://` or `postgresql://` URLs written for libpq, the C
+        # driver. SQLAlchemy needs the async driver named, and asyncpg calls `sslmode` `ssl`
+        # and has no `channel_binding` option (it uses the secure SCRAM login regardless).
+        scheme, sep, rest = url.partition("://")
+        if scheme in {"postgres", "postgresql"}:
+            url = f"postgresql+asyncpg{sep}{rest}"
+        parts = urlsplit(url)
+        query = [
+            ("ssl" if key == "sslmode" else key, value)
+            for key, value in parse_qsl(parts.query)
+            if key != "channel_binding"
+        ]
+        return urlunsplit(parts._replace(query=urlencode(query)))
 
     @property
     def access_token_ttl(self) -> timedelta:

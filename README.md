@@ -37,6 +37,20 @@ uv run alembic upgrade head
 uv run fastapi dev src/bill_splitter_api/main.py
 ```
 
+## Deployment
+
+| Part     | Host   | Config                                                  |
+| -------- | ------ | ------------------------------------------------------- |
+| Frontend | Vercel | `frontend/vercel.json` (root directory `frontend`)      |
+| API      | Render | `render.yaml` + `backend/Dockerfile` (free web service) |
+| Database | Neon   | Free Postgres, same region as the API (Singapore)       |
+
+Vercel forwards `/api/*` to the Render service, so the browser sees one origin and the login
+cookies work without CORS. The API container runs `alembic upgrade head` before it starts.
+Render needs `DATABASE_URL` (Neon's connection string, used as is) and `GEMINI_API_KEY`; it
+generates `JWT_SECRET`. On the free plan the API sleeps after 15 idle minutes, so the first
+request afterwards can take about a minute.
+
 ## Documentation
 
 - [Project overview](docs/PROJECT_OVERVIEW.md): goals, scope, calculation rules, UPI limits,
