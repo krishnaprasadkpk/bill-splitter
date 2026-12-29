@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { enhanceForOcr } from './prepareImage'
+import { describe, expect, it, vi } from 'vitest'
+import { enhanceForOcr, preparePhoto } from './prepareImage'
 
 function pixels(...greys: number[]): Uint8ClampedArray {
   return new Uint8ClampedArray(greys.flatMap((grey) => [grey, grey, grey, 255]))
@@ -23,5 +23,27 @@ describe('enhanceForOcr', () => {
     expect(red).toBe(green)
     expect(green).toBe(blue)
     expect(alpha).toBe(255)
+  })
+})
+
+describe('preparePhoto', () => {
+  it('decodes straight to the target width when the full-size photo cannot be decoded', async () => {
+    const bitmap = { width: 1600, height: 3000, close: vi.fn() }
+    const decode = vi
+      .fn()
+      .mockRejectedValueOnce(new DOMException('The source image could not be decoded.'))
+      .mockResolvedValueOnce(bitmap)
+    vi.stubGlobal('createImageBitmap', decode)
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      drawImage: vi.fn(),
+    } as unknown as CanvasRenderingContext2D)
+    const photo = new Blob(['huge photo'], { type: 'image/jpeg' })
+
+    const canvas = await preparePhoto(photo)
+
+    expect(decode).toHaveBeenLastCalledWith(photo, { resizeWidth: 1600, resizeQuality: 'high' })
+    expect([canvas.width, canvas.height]).toEqual([1600, 3000])
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
   })
 })

@@ -6,7 +6,11 @@ const MAX_UPSCALE = 3
 /** Draws the whole photo onto a canvas, upright and resized to a width that reads well. */
 export async function preparePhoto(photo: Blob): Promise<HTMLCanvasElement> {
   // createImageBitmap applies the photo's EXIF rotation, so phone photos are upright.
-  const bitmap = await createImageBitmap(photo)
+  // Phones can run out of memory decoding a 50+ megapixel photo at full size; decoding it
+  // straight to the target width needs a fraction of that.
+  const bitmap = await createImageBitmap(photo).catch(() =>
+    createImageBitmap(photo, { resizeWidth: TARGET_WIDTH, resizeQuality: 'high' }),
+  )
   const scale = Math.min(MAX_UPSCALE, TARGET_WIDTH / bitmap.width)
 
   const canvas = document.createElement('canvas')

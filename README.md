@@ -6,6 +6,9 @@ Enter a bill manually or scan a photo of it, tick who had what, and see exactly 
 owes the person who paid. Taxes, service charges, tips, and discounts can be split by item cost or
 equally. All amounts are calculated in paise, so every split adds up to the bill exactly.
 
+**Live:** https://bill-splitter-zeta-plum.vercel.app (the free API sleeps when idle, so the first
+request can take about a minute)
+
 > **Status:** in development. Splitting, bill scanning (Gemini through the API, with an offline
 > Tesseract fallback), and UPI settle-up (per-friend payment QR codes and manually marked payments)
 > work without an account. Optional accounts (email + password) save your name and UPI ID. Groups
@@ -47,9 +50,10 @@ uv run fastapi dev src/bill_splitter_api/main.py
 
 Vercel forwards `/api/*` to the Render service, so the browser sees one origin and the login
 cookies work without CORS. The API container runs `alembic upgrade head` before it starts.
-Render needs `DATABASE_URL` (Neon's connection string, used as is) and `GEMINI_API_KEY`; it
-generates `JWT_SECRET`. On the free plan the API sleeps after 15 idle minutes, so the first
-request afterwards can take about a minute.
+Render needs `DATABASE_URL` (Neon's connection string, used as is) and `GEMINI_API_KEY`; a
+Blueprint deploy generates `JWT_SECRET`, but a service created by hand must add it too
+(`python -c "import secrets; print(secrets.token_hex(32))"`). On the free plan the API sleeps
+after 15 idle minutes, so the first request afterwards can take about a minute.
 
 ## Documentation
 

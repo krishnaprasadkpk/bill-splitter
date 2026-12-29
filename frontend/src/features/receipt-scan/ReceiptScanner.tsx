@@ -6,6 +6,7 @@ import { toRupeeInput, type Paise } from '@/domain/money'
 import { Banner } from '@/shared/ui/Banner'
 import { Button } from '@/shared/ui/Button'
 import { Hint } from '@/shared/ui/Hint'
+import { BillPhotoPicker } from './BillPhotoPicker'
 import { parseReceipt, type ParsedReceipt } from './parseReceipt'
 import { canvasToJpeg, enhanceCanvasForOcr, preparePhoto } from './prepareImage'
 import { ReceiptReview, type ReviewRow } from './ReceiptReview'
@@ -36,7 +37,6 @@ export function ReceiptScanner({ initialPhoto, onBusyChange, onAdded }: ReceiptS
   const [imageUrl, setImageUrl] = useState<string | null>(() =>
     initialPhoto && isImage(initialPhoto) ? URL.createObjectURL(initialPhoto) : null,
   )
-  const fileInputRef = useRef<HTMLInputElement>(null)
   const scanControllerRef = useRef<AbortController | null>(null)
   const busy = scan.step === 'reading' || scan.step === 'review'
 
@@ -68,8 +68,14 @@ export function ReceiptScanner({ initialPhoto, onBusyChange, onAdded }: ReceiptS
     setScan(READING)
 
     try {
-      const image = await preparePhoto(photo)
-      const { receipt, readOffline } = await readWithAiOrOffline(image, controller.signal)
+      // Some photos can't be opened by this browser (e.g. HEIC in Chrome on Android). The AI
+      // reader can still read the original file; only the offline reader and the photo preview
+      // need it opened here.
+      const image = await preparePhoto(photo).catch(() => {
+        setImageUrl(null)
+        return null
+      })
+      const { receipt, readOffline } = await readWithAiOrOffline(photo, image, controller.signal)
       if (controller.signal.aborted) return
       setScan({
         step: 'review',
@@ -90,21 +96,25 @@ export function ReceiptScanner({ initialPhoto, onBusyChange, onAdded }: ReceiptS
         message:
           error instanceof NotABillError
             ? 'This photo does not look like a bill. Try another photo.'
-            : 'Could not read the photo. Check your internet connection and try again.',
+            : error instanceof PhotoNotOpenedError
+              ? 'Could not open this photo. Take a new photo with the camera, or pick a JPG or PNG.'
+              : 'Could not read the photo. Check your internet connection and try again.',
       })
     }
   }
 
   /** The AI reader is far more accurate; the in-browser reader keeps scanning usable without it. */
   async function readWithAiOrOffline(
-    image: HTMLCanvasElement,
+    photo: File,
+    image: HTMLCanvasElement | null,
     signal: AbortSignal,
   ): Promise<{ receipt: ParsedReceipt; readOffline: boolean }> {
     try {
-      const receipt = await scanWithAi(await canvasToJpeg(image), signal)
+      const receipt = await scanWithAi(image ? await canvasToJpeg(image) : photo, signal)
       return { receipt, readOffline: false }
     } catch (error) {
       if (signal.aborted || error instanceof NotABillError) throw error
+      if (!image) throw new PhotoNotOpenedError()
     }
     setScan({ step: 'reading', progress: 0 })
     const text = await recognizeText(enhanceCanvasForOcr(image), {
@@ -160,20 +170,6 @@ export function ReceiptScanner({ initialPhoto, onBusyChange, onAdded }: ReceiptS
 
   return (
     <div className={styles.scanner}>
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept="image/*"
-        aria-label="Bill photo"
-        hidden
-        onChange={(event) => {
-          const file = event.target.files?.[0]
-          // Reset so choosing the same photo again still triggers a scan.
-          event.target.value = ''
-          if (file) choosePhoto(file)
-        }}
-      />
-
       {scan.step === 'reading' ? (
         <div className={styles.reading}>
           <label htmlFor="receipt-progress">
@@ -197,15 +193,10 @@ export function ReceiptScanner({ initialPhoto, onBusyChange, onAdded }: ReceiptS
         />
       ) : (
         <>
-          <Button
-            variant="dashed"
-            onClick={() => {
-              fileInputRef.current?.click()
-            }}
-          >
+          <BillPhotoPicker variant="dashed" onPhoto={choosePhoto}>
             <Camera aria-hidden="true" size={20} />
             Scan a bill photo
-          </Button>
+          </BillPhotoPicker>
           {scan.step === 'failed' ? (
             <Banner tone="danger" role="alert">
               {scan.message}
@@ -235,3 +226,6 @@ const NOT_A_PHOTO: ScanState = {
 function isImage(file: File): boolean {
   return file.type.startsWith('image/')
 }
+
+/** Neither this browser nor the AI reader could open the photo. */
+class PhotoNotOpenedError extends Error {}

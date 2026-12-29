@@ -1,5 +1,5 @@
 import { Camera, Trash2 } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { AUTH_PATHS } from '@/features/auth/paths'
 import { useAuth } from '@/features/auth/useAuth'
@@ -9,6 +9,7 @@ import type { BillState, SplitMode } from '@/features/bill/billTypes'
 import { isSettled, settlementOf } from '@/features/bill/settlement'
 import { useBill } from '@/features/bill/useBill'
 import { PATHS } from '@/features/flow/steps'
+import { BillPhotoPicker } from '@/features/receipt-scan/BillPhotoPicker'
 import { formatRupees } from '@/domain/money'
 import { AvatarStack, Avatar } from '@/shared/ui/Avatar'
 import { Banner } from '@/shared/ui/Banner'
@@ -24,7 +25,6 @@ import { useRecentSplits } from './useRecentSplits'
 export function HomePage() {
   const { state, dispatch } = useBill()
   const navigate = useNavigate()
-  const fileInputRef = useRef<HTMLInputElement>(null)
   const outcome = computeSplit(state)
   const recent = useRecentSplits()
   const [deleted, setDeleted] = useState<{ split: RecentSplit; wasOpen: boolean } | null>(null)
@@ -114,27 +114,15 @@ export function HomePage() {
         <h2 id="scan-title" className={styles.heroTitle}>
           Scan a bill
         </h2>
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/*"
-          aria-label="Bill photo"
-          hidden
-          onChange={(event) => {
-            const file = event.target.files?.[0]
-            event.target.value = ''
-            if (file) start('itemized', PATHS.bill, file)
-          }}
-        />
-        <Button
+        <BillPhotoPicker
           variant="onAccent"
-          onClick={() => {
-            fileInputRef.current?.click()
+          onPhoto={(file) => {
+            start('itemized', PATHS.bill, file)
           }}
         >
           <Camera aria-hidden="true" size={20} />
           Scan bill photo
-        </Button>
+        </BillPhotoPicker>
         <div className={styles.heroLinks}>
           <button
             type="button"
