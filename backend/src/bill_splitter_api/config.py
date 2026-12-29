@@ -9,7 +9,13 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     """Runtime settings, read from environment variables or a local `.env` file."""
 
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        # Startup errors end up in hosting logs; never echo the (secret) values that were given.
+        hide_input_in_errors=True,
+    )
 
     database_url: str
     # Signs login tokens. Anyone with it can log in as any user, so keep it long and secret.
