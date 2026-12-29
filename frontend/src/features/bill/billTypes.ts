@@ -28,6 +28,8 @@ export interface AdjustmentDraft {
 }
 
 export interface BillState {
+  /** Stable ID, so saving the split again (here or to the account) updates the same entry. */
+  id?: string
   /** ISO date the split was started; shown in Recent splits. Missing on older saved drafts. */
   createdAt?: string
   title: string

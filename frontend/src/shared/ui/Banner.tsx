@@ -7,7 +7,7 @@ interface BannerProps {
   children: ReactNode
   /** "alert" interrupts screen readers; "status" announces politely. */
   role?: 'alert' | 'status'
-  className?: string
+  className?: string | undefined
 }
 
 export function Banner({ tone, children, role, className }: BannerProps) {

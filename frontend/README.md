@@ -37,15 +37,17 @@ src/
   app/              App shell and providers
   domain/           Pure business logic (money, allocation, splitting), no React
   features/
+    auth/           Optional accounts: sign in/up pages, account page, AuthProvider (useAuth)
     bill/           Bill state: reducer, context, and the derived split (computeSplit)
     friends/        Add/remove friends and choose the payer
+    home/           Home screen and Recent splits (browser for guests, account when signed in)
     receipt-scan/   Read a bill photo (Tesseract.js OCR), parse lines, review before adding
     split/          Equal, custom, and item-based split inputs
     summary/        Per-friend breakdown and amounts owed
   shared/
-    lib/            Small utilities (e.g. cx for class names)
+    lib/            Small utilities (cx for class names, apiRequest for calling the backend)
     ui/             Reusable components (Button, Card, Field, MoneyInput)
-  test/             Test setup
+  test/             Test setup and a fake accounts API (every test starts as a guest)
 ```
 
 - **Imports:** use the `@/` alias for anything outside the current folder

@@ -9,7 +9,7 @@ export interface RecentSplit {
 const STORAGE_KEY = 'bill-splitter:recent:v1'
 export const MAX_RECENT_SPLITS = 20
 
-/** Finished or set-aside splits, newest first, kept on this device only. */
+/** Finished or set-aside splits, newest first, kept on this device (guests only). */
 export function loadRecentSplits(storage?: Storage): RecentSplit[] {
   try {
     const raw = (storage ?? globalThis.localStorage).getItem(STORAGE_KEY)
@@ -34,7 +34,7 @@ export function saveRecentSplits(splits: readonly RecentSplit[], storage?: Stora
   }
 }
 
-/** Puts a split at the top of the list, dropping the oldest beyond the limit. */
+/** Puts a split at the top of the list (replacing an older copy), dropping the oldest. */
 export function addRecentSplit(splits: readonly RecentSplit[], split: RecentSplit): RecentSplit[] {
-  return [split, ...splits].slice(0, MAX_RECENT_SPLITS)
+  return [split, ...splits.filter((entry) => entry.id !== split.id)].slice(0, MAX_RECENT_SPLITS)
 }

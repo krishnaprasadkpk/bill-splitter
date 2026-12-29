@@ -17,6 +17,9 @@ def api_error(code: int) -> errors.APIError:
     return error_type(code, {"error": {"code": code, "message": "nope", "status": "X"}})
 
 
+STALL = Exception("never answers")
+
+
 class FakeModels:
     def __init__(self, results: dict[str, ExtractedReceipt | Exception]) -> None:
         self.results = results
@@ -25,6 +28,8 @@ class FakeModels:
     async def generate_content(self, *, model: str, **_: Any) -> Any:
         self.calls.append(model)
         result = self.results[model]
+        if result is STALL:
+            await asyncio.sleep(60)
         if isinstance(result, Exception):
             raise result
         return SimpleNamespace(parsed=result, text=None)
@@ -35,7 +40,7 @@ def make_extractor(
 ) -> tuple[GeminiReceiptExtractor, FakeModels]:
     models = FakeModels(results)
     client = cast(genai.Client, SimpleNamespace(aio=SimpleNamespace(models=models)))
-    return GeminiReceiptExtractor(client, list(results)), models
+    return GeminiReceiptExtractor(client, list(results), timeout_seconds=0.05), models
 
 
 def extract(extractor: GeminiReceiptExtractor) -> ExtractedReceipt:
@@ -49,11 +54,26 @@ def test_uses_the_main_model_when_it_works() -> None:
     assert models.calls == ["main"]
 
 
-@pytest.mark.parametrize("code", [429, 500, 503])
+@pytest.mark.parametrize("code", [429, 500, 503, 504])
 def test_falls_back_when_the_main_model_is_busy(code: int) -> None:
     extractor, models = make_extractor({"main": api_error(code), "backup": RECEIPT})
 
     assert extract(extractor) == RECEIPT
+    assert models.calls == ["main", "backup"]
+
+
+def test_falls_back_when_the_main_model_stalls() -> None:
+    extractor, models = make_extractor({"main": STALL, "backup": RECEIPT})
+
+    assert extract(extractor) == RECEIPT
+    assert models.calls == ["main", "backup"]
+
+
+def test_fails_when_the_last_model_stalls() -> None:
+    extractor, models = make_extractor({"main": api_error(503), "backup": STALL})
+
+    with pytest.raises(ExtractionError):
+        extract(extractor)
     assert models.calls == ["main", "backup"]
 
 

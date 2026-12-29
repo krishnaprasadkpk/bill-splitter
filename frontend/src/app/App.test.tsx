@@ -159,7 +159,7 @@ describe('App flow', () => {
 
     expect(screen.queryByRole('button', { name: 'Continue this split' })).not.toBeInTheDocument()
     const recent = within(screen.getByRole('region', { name: 'Recent splits' }))
-    expect(recent.getByRole('button', { name: /Saravana Bhavan/ })).toHaveTextContent(
+    expect(recent.getByRole('button', { name: /^Saravana Bhavan/ })).toHaveTextContent(
       '13 Dec · ₹900.00 · 3 people',
     )
     expect(recent.getByText('All settled')).toBeInTheDocument()
@@ -194,7 +194,7 @@ describe('App flow', () => {
     )
     renderApp()
 
-    const row = screen.getByRole('button', { name: /Movie night/ })
+    const row = screen.getByRole('button', { name: /^Movie night/ })
     expect(row).toHaveTextContent('1 pending')
     await user.click(row)
 

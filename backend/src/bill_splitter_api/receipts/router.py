@@ -23,9 +23,9 @@ SettingsDep = Annotated[Settings, Depends(get_settings)]
 
 @lru_cache
 def _gemini_client(api_key: str) -> genai.Client:
-    # One quick retry per model; after that the extractor moves on to a fallback model
-    # instead of waiting through the SDK's default backoff (about 15 seconds).
-    retry = types.HttpRetryOptions(attempts=2, initial_delay=1.0, max_delay=2.0)
+    # No retries: a busy (503) or slow model is skipped for the next fallback model right away
+    # instead of waiting through the SDK's backoff. The extractor enforces the time limit.
+    retry = types.HttpRetryOptions(attempts=1)
     return genai.Client(api_key=api_key, http_options=types.HttpOptions(retry_options=retry))
 
 
@@ -33,7 +33,8 @@ def get_extractor(settings: SettingsDep) -> ReceiptExtractor:
     if settings.gemini_api_key is None:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "AI bill reading is not set up.")
     client = _gemini_client(settings.gemini_api_key.get_secret_value())
-    return GeminiReceiptExtractor(client, [settings.gemini_model, *settings.gemini_fallback_models])
+    models = [settings.gemini_model, *settings.gemini_fallback_models]
+    return GeminiReceiptExtractor(client, models, settings.gemini_timeout_seconds)
 
 
 @router.post("/scan")

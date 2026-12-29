@@ -36,6 +36,22 @@ jobs:
     defaults:
       run:
         working-directory: backend
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: bill_splitter
+          POSTGRES_PASSWORD: bill_splitter
+          POSTGRES_DB: bill_splitter_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U bill_splitter"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql+asyncpg://bill_splitter:bill_splitter@localhost:5432/bill_splitter_test
     steps:
       - uses: actions/checkout@v4
 
@@ -46,5 +62,5 @@ jobs:
       - run: uv sync --locked
       - run: uv run ruff format --check .
       - run: uv run ruff check .
-      - run: uv run mypy src tests
+      - run: uv run mypy src tests migrations
       - run: uv run pytest
