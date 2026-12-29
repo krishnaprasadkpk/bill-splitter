@@ -118,4 +118,27 @@ describe('ReceiptScanner', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/check your internet connection/i)
     expect(screen.getByRole('button', { name: /Scan a bill photo/ })).toBeInTheDocument()
   })
+
+  it('sends the original photo to the AI reader when the browser cannot open it', async () => {
+    vi.mocked(preparePhoto).mockRejectedValue(new Error('The source image could not be decoded.'))
+    vi.mocked(scanWithAi).mockResolvedValue({
+      lines: [{ kind: 'item', label: 'Masala Dosa', amount: toPaise(12000) }],
+      total: toPaise(12000),
+    })
+    await scanFromHome()
+
+    const review = within(await screen.findByRole('region', { name: 'Check the lines' }))
+    expect(review.getByLabelText('Name of line 1')).toHaveValue('Masala Dosa')
+    expect(scanWithAi).toHaveBeenCalledWith(photo, expect.any(AbortSignal))
+    // The browser can't show it either, so there is no broken preview.
+    expect(review.queryByText('Show photo')).not.toBeInTheDocument()
+  })
+
+  it('asks for another photo when neither the browser nor the AI reader can open it', async () => {
+    vi.mocked(preparePhoto).mockRejectedValue(new Error('The source image could not be decoded.'))
+    await scanFromHome()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/could not open this photo/i)
+    expect(recognizeText).not.toHaveBeenCalled()
+  })
 })
